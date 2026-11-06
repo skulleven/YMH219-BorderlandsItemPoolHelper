@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <UserSecretsId>bl2helper-app</UserSecretsId>
+    <RootNamespace>BorderlandsItemPoolHelper.App</RootNamespace>
+    <AssemblyName>BorderlandsItemPoolHelper.App</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BorderlandsItemPoolHelper.Core\BorderlandsItemPoolHelper.Core.csproj" />
+    <ProjectReference Include="..\BorderlandsItemPoolHelper.Data\BorderlandsItemPoolHelper.Data.csproj" />
+    <ProjectReference Include="..\BorderlandsItemPoolHelper.GameHook\BorderlandsItemPoolHelper.GameHook.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Design" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\database\**\*.sql" CopyToOutputDirectory="PreserveNewest" Link="database\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="gamehook.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+

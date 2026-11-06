@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>BorderlandsItemPoolHelper.GameHook.Tests</RootNamespace>
+    <AssemblyName>BorderlandsItemPoolHelper.GameHook.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BorderlandsItemPoolHelper.App\BorderlandsItemPoolHelper.App.csproj" />
+    <ProjectReference Include="..\..\src\BorderlandsItemPoolHelper.GameHook\BorderlandsItemPoolHelper.GameHook.csproj" />
+    <ProjectReference Include="..\..\src\BorderlandsItemPoolHelper.Core\BorderlandsItemPoolHelper.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
+
