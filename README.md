@@ -1,6 +1,6 @@
 # Borderlands 2 Item Pool Helper
 
-A Windows desktop companion for **Borderlands 2** that reads the game's current map from memory (read-only, no DLL injection or memory writes) and displays an always-on-top **DevExpress** overlay showing which **Legendary+** items drop in the current area, who drops them, per-kill drop chances, and 50% / 90% confidence kill counts backed by **PostgreSQL**.
+A Windows desktop companion for **Borderlands 2** that reads the game's current map from memory (read-only, no DLL injection or memory writes) and displays an always-on-top **DevExpress** overlay showing which **Legendary+** items drop in the current area, who drops them, per-kill drop chances, and 50% / 90% confidence kill counts backed by an embedded **SQLite** database.
 
 ---
 
@@ -11,8 +11,8 @@ A Windows desktop companion for **Borderlands 2** that reads the game's current 
   - `Ctrl+Shift+O` — Toggle overlay visibility
   - `Ctrl+Shift+L` — Toggle click-through lock (unlock to drag/reposition)
   - *Tip:* Run Borderlands 2 in **Windowed** or **Borderless Windowed** mode so the overlay remains visible over the game.
-- **Main Pool Browser (`MainForm`):** DevExpress `RibbonForm` to search/filter all drops, toggle **Legendary+ Only**, and check/uncheck items for your **Hunt List** (persisted in PostgreSQL).
-- **PostgreSQL Loot Database (`database/`):** 50 versioned SQL scripts covering **285 items** and **79 locations** across:
+- **Main Pool Browser (`MainForm`):** DevExpress `RibbonForm` to search/filter all drops, toggle **Legendary+ Only**, and check/uncheck items for your **Hunt List** (persisted in SQLite).
+- **SQLite Loot Database (`database/`):** 50 versioned SQL scripts covering **285 items** and **79 locations** across:
   - Base Game (including Slaughter Arenas & Terramorphous Peak)
   - *Captain Scarlett and Her Pirate's Booty*
   - *Mr. Torgue's Campaign of Carnage*
@@ -31,8 +31,8 @@ BorderlandsItemPoolHelper.slnx
 Directory.Build.props                    # net10.0, Nullable=enable, TreatWarningsAsErrors=true
 Directory.Packages.props                 # Central package versions
 database/
-  001_schema.sql                         # bl2 schema, enums, tables, view v_item_drop_chance
-  002_functions.sql                      # upsert_location, upsert_item, upsert_drop, campaigns
+  001_schema.sql                         # SQLite 3 schema, tables, view v_item_drop_chance
+  002_functions.sql                      # Campaign seed rows (idempotent)
   010_items.sql                          # Base game item catalog
   011_items_dlc.sql                      # Campaign DLC item catalog
   012_items_extended.sql                 # Extended items (Lootlemon / Digistruct / Headhunters)
@@ -43,12 +43,12 @@ database/
   pools/201..211_*.sql                   # Campaign DLC, Digistruct Peak & Headhunter pools
 src/
   BorderlandsItemPoolHelper.Core/        # Domain models, interfaces, DropMath
-  BorderlandsItemPoolHelper.Data/        # SqlMigrator & PgDropRepository (Npgsql)
+  BorderlandsItemPoolHelper.Data/        # SqliteConnectionFactory, SqlMigrator, SqliteDropRepository
   BorderlandsItemPoolHelper.GameHook/    # Win32ProcessMemory, PatternScanner, Ue3ObjectWalker
   BorderlandsItemPoolHelper.App/         # DevExpress WinForms UI, Overlay, DI Host, --dump-map
 tests/
   BorderlandsItemPoolHelper.Core.Tests/
-  BorderlandsItemPoolHelper.Data.Tests/  # Throwaway DB per run via BL2_TEST_PG
+  BorderlandsItemPoolHelper.Data.Tests/  # Throwaway temp SQLite .db file per test
   BorderlandsItemPoolHelper.GameHook.Tests/
 ```
 
@@ -58,7 +58,7 @@ tests/
 
 - **.NET 10** (`net10.0` / `net10.0-windows`, C# `latest`)
 - **DevExpress WinForms** (`DevExpress.Win.Design` `26.1.5`)
-- **PostgreSQL 18** with **Npgsql** (`9.0.3`)
+- **SQLite 3** with **Microsoft.Data.Sqlite** (`10.0.0`, `SQLitePCLRaw.lib.e_sqlite3` `2.1.14`)
 - **Microsoft.Extensions.Hosting / Logging / Options** (`10.0.0`)
 - **xUnit** (`2.9.3`)
 
@@ -66,22 +66,17 @@ tests/
 
 ## Setup & Usage
 
-1. **PostgreSQL 18:** Create a database and role (with `CREATEDB` if running `Data.Tests`):
-   ```sql
-   CREATE ROLE bl2helper LOGIN PASSWORD '<your_password>' CREATEDB;
-   CREATE DATABASE bl2helper OWNER bl2helper ENCODING 'UTF8' TEMPLATE template0;
-   ```
-2. **DevExpress NuGet Feed:** Add your personal DevExpress NuGet feed to `%APPDATA%\NuGet\NuGet.Config` (never commit keys to the repo).
-3. **Connection String:** Store the connection string in user secrets (or set `BL2_PG`):
-   ```powershell
-   dotnet user-secrets set --project src/BorderlandsItemPoolHelper.App ConnectionStrings:Bl2 "Host=localhost;Port=5432;Database=bl2helper;Username=bl2helper;Password=<your_password>"
-   ```
-4. **Run the Application:**
+1. **DevExpress NuGet Feed:** Add your personal DevExpress NuGet feed to `%APPDATA%\NuGet\NuGet.Config` (never commit keys to the repo).
+2. **Run the Application:**
    ```powershell
    dotnet run --project src/BorderlandsItemPoolHelper.App
    ```
-   Migrations in `database/` run automatically on startup.
-5. **Memory Hook Diagnostic (`--dump-map`):**
+   By default, the app creates and migrates an embedded SQLite database at `%LOCALAPPDATA%\BorderlandsItemPoolHelper\bl2helper.db`.
+3. *(Optional)* **Override Database Path:** Set `ConnectionStrings:Bl2` in user secrets or the `BL2_DB` environment variable:
+   ```powershell
+   dotnet user-secrets set --project src/BorderlandsItemPoolHelper.App ConnectionStrings:Bl2 "Data Source=C:\path\to\bl2helper.db"
+   ```
+4. **Memory Hook Diagnostic (`--dump-map`):**
    ```powershell
    dotnet run --project src/BorderlandsItemPoolHelper.App -- --dump-map
    ```
@@ -91,8 +86,9 @@ tests/
 
 ## Running Tests
 
+No external database server or environment variables are required:
+
 ```powershell
-$env:BL2_TEST_PG = "Host=localhost;Port=5432;Database=bl2helper;Username=bl2helper;Password=<your_password>"
 dotnet test BorderlandsItemPoolHelper.slnx
 ```
 

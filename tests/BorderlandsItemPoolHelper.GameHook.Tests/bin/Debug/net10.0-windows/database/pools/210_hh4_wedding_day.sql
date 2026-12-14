@@ -1,4 +1,6 @@
--- Loot pools: Headhunter 4 - Mad Moxxi and the Wedding Day Massacre
+﻿-- Loot pools: Headhunter 4 - Mad Moxxi and the Wedding Day Massacre
 -- No dedicated legendaries; world-drop pool only.
-CALL bl2.upsert_drop('Distillery_P', 'Bridget Hodunk & Colin Zaford', 'story_boss', 'Slagga', 0.01, 1, 'unverified', 'World drop pool only (no dedicated legendary in HH4)');
+INSERT INTO enemy (name, kind, location_id) VALUES ('Bridget Hodunk & Colin Zaford', 'story_boss', (SELECT location_id FROM location WHERE map_code = 'Distillery_P')) ON CONFLICT(name, location_id) DO UPDATE SET kind = excluded.kind;
+INSERT INTO loot_pool (enemy_id, pool_code, drop_chance, verification, source) VALUES ((SELECT enemy_id FROM enemy WHERE name = 'Bridget Hodunk & Colin Zaford' AND location_id = (SELECT location_id FROM location WHERE map_code = 'Distillery_P')), 'dedicated', 0.01, 'unverified', 'World drop pool only (no dedicated legendary in HH4)') ON CONFLICT(enemy_id, pool_code) DO UPDATE SET drop_chance = excluded.drop_chance, verification = excluded.verification, source = COALESCE(excluded.source, loot_pool.source);
+INSERT INTO loot_pool_item (loot_pool_id, item_id, weight) VALUES ((SELECT loot_pool_id FROM loot_pool WHERE enemy_id = (SELECT enemy_id FROM enemy WHERE name = 'Bridget Hodunk & Colin Zaford' AND location_id = (SELECT location_id FROM location WHERE map_code = 'Distillery_P')) AND pool_code = 'dedicated'), (SELECT item_id FROM item WHERE name = 'Slagga'), 1) ON CONFLICT(loot_pool_id, item_id) DO UPDATE SET weight = excluded.weight;
 

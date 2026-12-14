@@ -1,47 +1,47 @@
--- Item catalog (base game). DLC items: see task D-2 in .gemini/PROJECT_OUTLINE.md.
+﻿-- Item catalog (base game). DLC items: see task D-2 in .gemini/PROJECT_OUTLINE.md.
 -- manufacturer NULL = varies / not yet confirmed.
 
 -- Legendary weapons
-CALL bl2.upsert_item('Hornet',            'legendary', 'pistol',        'Dahl');
-CALL bl2.upsert_item('Unkempt Harold',    'legendary', 'pistol',        'Torgue');
-CALL bl2.upsert_item('Infinity',          'legendary', 'pistol',        'Vladof');
-CALL bl2.upsert_item('Gub',               'legendary', 'pistol',        'Bandit');
-CALL bl2.upsert_item('Maggie',            'legendary', 'pistol',        'Jakobs');
-CALL bl2.upsert_item('Hellfire',          'legendary', 'smg',           'Maliwan');
-CALL bl2.upsert_item('Baby Maker',        'legendary', 'smg',           'Tediore');
-CALL bl2.upsert_item('Bitch',             'legendary', 'smg',           'Hyperion');
-CALL bl2.upsert_item('Slagga',            'legendary', 'smg',           'Bandit');
-CALL bl2.upsert_item('Emperor',           'legendary', 'smg',           'Dahl');
-CALL bl2.upsert_item('Sledge''s Shotgun', 'legendary', 'shotgun',       'Bandit');
-CALL bl2.upsert_item('Striker',           'legendary', 'shotgun',       'Jakobs');
-CALL bl2.upsert_item('Deliverance',       'legendary', 'shotgun',       'Tediore');
-CALL bl2.upsert_item('Conference Call',   'legendary', 'shotgun',       'Hyperion');
-CALL bl2.upsert_item('Flakker',           'legendary', 'shotgun',       'Torgue');
-CALL bl2.upsert_item('Veruc',             'legendary', 'assault_rifle', 'Bandit');
-CALL bl2.upsert_item('Lyuda',             'legendary', 'sniper',        'Vladof');
-CALL bl2.upsert_item('Skullmasher',       'legendary', 'sniper',        'Jakobs');
-CALL bl2.upsert_item('Invader',           'legendary', 'sniper',        'Hyperion');
-CALL bl2.upsert_item('Pitchfork',         'legendary', 'sniper',        'Dahl');
-CALL bl2.upsert_item('Volcano',           'legendary', 'sniper',        'Maliwan');
-CALL bl2.upsert_item('Nukem',             'legendary', 'launcher',      'Torgue');
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Hornet', 'legendary', 'pistol', 'Dahl', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Unkempt Harold', 'legendary', 'pistol', 'Torgue', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Infinity', 'legendary', 'pistol', 'Vladof', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Gub', 'legendary', 'pistol', 'Bandit', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Maggie', 'legendary', 'pistol', 'Jakobs', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Hellfire', 'legendary', 'smg', 'Maliwan', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Baby Maker', 'legendary', 'smg', 'Tediore', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Bitch', 'legendary', 'smg', 'Hyperion', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Slagga', 'legendary', 'smg', 'Bandit', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Emperor', 'legendary', 'smg', 'Dahl', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Sledge''s Shotgun', 'legendary', 'shotgun', 'Bandit', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Striker', 'legendary', 'shotgun', 'Jakobs', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Deliverance', 'legendary', 'shotgun', 'Tediore', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Conference Call', 'legendary', 'shotgun', 'Hyperion', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Flakker', 'legendary', 'shotgun', 'Torgue', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Veruc', 'legendary', 'assault_rifle', 'Bandit', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Lyuda', 'legendary', 'sniper', 'Vladof', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Skullmasher', 'legendary', 'sniper', 'Jakobs', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Invader', 'legendary', 'sniper', 'Hyperion', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Pitchfork', 'legendary', 'sniper', 'Dahl', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Volcano', 'legendary', 'sniper', 'Maliwan', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Nukem', 'legendary', 'launcher', 'Torgue', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
 
 -- Legendary gear
-CALL bl2.upsert_item('The Sham',          'legendary', 'shield',        'Vladof');
-CALL bl2.upsert_item('The Bee',           'legendary', 'shield',        'Hyperion');
-CALL bl2.upsert_item('The Cradle',        'legendary', 'shield',        'Tediore');
-CALL bl2.upsert_item('The Transformer',   'legendary', 'shield',        NULL);
-CALL bl2.upsert_item('Impaler',           'legendary', 'shield',        NULL);
-CALL bl2.upsert_item('Bonus Package',     'legendary', 'grenade',       NULL);
-CALL bl2.upsert_item('Rolling Thunder',   'legendary', 'grenade',       NULL);
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('The Sham', 'legendary', 'shield', 'Vladof', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('The Bee', 'legendary', 'shield', 'Hyperion', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('The Cradle', 'legendary', 'shield', 'Tediore', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('The Transformer', 'legendary', 'shield', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Impaler', 'legendary', 'shield', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Bonus Package', 'legendary', 'grenade', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Rolling Thunder', 'legendary', 'grenade', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
 
 -- Notable uniques (not shown by default overlay filter, kept for completeness)
-CALL bl2.upsert_item('KerBlaster',             'unique', 'assault_rifle', 'Torgue');
-CALL bl2.upsert_item('Thunderball Fists',      'unique', 'pistol',        NULL);
-CALL bl2.upsert_item('Fastball',               'unique', 'grenade',       NULL);
-CALL bl2.upsert_item('Logan''s Gun',           'unique', 'pistol',        'Hyperion');
-CALL bl2.upsert_item('Pyrophobia',             'unique', 'launcher',      'Maliwan');
-CALL bl2.upsert_item('Hide of Terramorphous',  'unique', 'shield',        NULL);
-CALL bl2.upsert_item('Breath of Terramorphous','unique', 'grenade',       NULL);
-CALL bl2.upsert_item('Blood of Terramorphous', 'unique', 'relic',         NULL);
-CALL bl2.upsert_item('Teeth of Terramorphous', 'unique', 'shotgun',       'Bandit');
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('KerBlaster', 'unique', 'assault_rifle', 'Torgue', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Thunderball Fists', 'unique', 'pistol', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Fastball', 'unique', 'grenade', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Logan''s Gun', 'unique', 'pistol', 'Hyperion', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Pyrophobia', 'unique', 'launcher', 'Maliwan', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Hide of Terramorphous', 'unique', 'shield', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Breath of Terramorphous', 'unique', 'grenade', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Blood of Terramorphous', 'unique', 'relic', NULL, NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
+INSERT INTO item (name, rarity, item_type, manufacturer, notes) VALUES ('Teeth of Terramorphous', 'unique', 'shotgun', 'Bandit', NULL) ON CONFLICT(name) DO UPDATE SET rarity = excluded.rarity, item_type = excluded.item_type, manufacturer = excluded.manufacturer, notes = excluded.notes;
 

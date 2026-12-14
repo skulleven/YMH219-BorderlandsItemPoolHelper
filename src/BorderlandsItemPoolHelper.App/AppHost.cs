@@ -8,7 +8,6 @@ using BorderlandsItemPoolHelper.GameHook;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Npgsql;
 
 namespace BorderlandsItemPoolHelper.App;
 
@@ -16,10 +15,15 @@ public static class AppHost
 {
     public const string ConnectionStringName = "Bl2";
 
-    private const string DefaultConnectionString =
-        "Host=localhost;Port=5432;Database=bl2helper;Username=bl2helper";
+    private const string FallbackEnvironmentVariable = "BL2_DB";
 
-    private const string FallbackEnvironmentVariable = "BL2_PG";
+    private const string SchemaFileName = "001_schema.sql";
+
+    private const string DatabaseFolderName = "database";
+
+    private const string AppDataFolderName = "BorderlandsItemPoolHelper";
+
+    private const string DatabaseFileName = "bl2helper.db";
 
     public static IHost BuildHost(string[] args)
     {
@@ -27,8 +31,10 @@ public static class AppHost
 
         HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-        string gameHookConfigPath = Path.Combine(AppContext.BaseDirectory, "gamehook.json");
-        builder.Configuration.AddJsonFile(gameHookConfigPath, optional: true, reloadOnChange: true);
+        builder.Configuration.AddJsonFile(
+            Path.Combine(AppContext.BaseDirectory, "gamehook.json"),
+            optional: true,
+            reloadOnChange: true);
 
         builder.Services
             .AddOptions<GameHookOptions>()
@@ -36,9 +42,9 @@ public static class AppHost
 
         string connectionString = ResolveConnectionString(builder.Configuration);
 
-        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        builder.Services.AddSingleton(new SqliteConnectionFactory(connectionString));
         builder.Services.AddSingleton<SqlMigrator>();
-        builder.Services.AddSingleton<IDropRepository, PgDropRepository>();
+        builder.Services.AddSingleton<IDropRepository, SqliteDropRepository>();
         builder.Services.AddSingleton<IProcessLocator, Win32ProcessLocator>();
         builder.Services.AddSingleton<ILocationProvider, MemoryLocationProvider>();
         builder.Services.AddSingleton<OverlayViewModel>();
@@ -51,8 +57,8 @@ public static class AppHost
     public static string LocateDatabaseDir()
     {
         string baseDir = AppContext.BaseDirectory;
-        string direct = Path.Combine(baseDir, "database");
-        if (Directory.Exists(direct) && File.Exists(Path.Combine(direct, "001_schema.sql")))
+        string direct = Path.Combine(baseDir, DatabaseFolderName);
+        if (Directory.Exists(direct) && File.Exists(Path.Combine(direct, SchemaFileName)))
         {
             return direct;
         }
@@ -60,8 +66,8 @@ public static class AppHost
         DirectoryInfo? current = new DirectoryInfo(baseDir);
         while (current is not null)
         {
-            string candidate = Path.Combine(current.FullName, "database");
-            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "001_schema.sql")))
+            string candidate = Path.Combine(current.FullName, DatabaseFolderName);
+            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, SchemaFileName)))
             {
                 return candidate;
             }
@@ -70,15 +76,17 @@ public static class AppHost
         }
 
         throw new DirectoryNotFoundException(
-            $"Could not locate a 'database' directory containing '001_schema.sql' starting from '{baseDir}'.");
+            $"Could not locate a '{DatabaseFolderName}' directory containing '{SchemaFileName}' starting from '{baseDir}'.");
     }
 
     private static string ResolveConnectionString(IConfiguration configuration)
     {
-        string? fromConfig = configuration.GetConnectionString(ConnectionStringName);
-        if (!string.IsNullOrWhiteSpace(fromConfig))
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        string? configured = configuration.GetConnectionString(ConnectionStringName);
+        if (!string.IsNullOrWhiteSpace(configured))
         {
-            return fromConfig;
+            return configured;
         }
 
         string? fromEnvironment = Environment.GetEnvironmentVariable(FallbackEnvironmentVariable);
@@ -87,7 +95,16 @@ public static class AppHost
             return fromEnvironment;
         }
 
-        return DefaultConnectionString;
+        string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(appData))
+        {
+            throw new InvalidOperationException(
+                "Unable to resolve the LocalApplicationData folder for the default SQLite database location.");
+        }
+
+        string dir = Path.Combine(appData, AppDataFolderName);
+        Directory.CreateDirectory(dir);
+        string dbPath = Path.Combine(dir, DatabaseFileName);
+        return $"Data Source={dbPath}";
     }
 }
-

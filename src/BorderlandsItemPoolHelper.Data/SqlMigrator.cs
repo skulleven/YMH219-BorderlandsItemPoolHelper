@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace BorderlandsItemPoolHelper.Data;
 
@@ -15,23 +16,20 @@ public sealed record SqlScript(string RelativeName, string FullPath, string Cont
 
 public sealed class SqlMigrator
 {
-    private const string PoolsSubdirectory = "pools";
-
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly SqliteConnectionFactory _connectionFactory;
     private readonly ILogger<SqlMigrator> _logger;
 
-    public SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator> logger)
+    public SqlMigrator(SqliteConnectionFactory connectionFactory, ILogger<SqlMigrator> logger)
     {
-        ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentNullException.ThrowIfNull(connectionFactory);
         ArgumentNullException.ThrowIfNull(logger);
-        _dataSource = dataSource;
+        _connectionFactory = connectionFactory;
         _logger = logger;
     }
 
     public static IReadOnlyList<SqlScript> DiscoverScripts(string databaseDir)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseDir);
-
         if (!Directory.Exists(databaseDir))
         {
             throw new DirectoryNotFoundException($"Database directory not found: {databaseDir}");
@@ -39,63 +37,21 @@ public sealed class SqlMigrator
 
         var scripts = new List<SqlScript>();
 
-        foreach (var file in EnumerateSqlFiles(databaseDir))
-        {
-            var fileName = Path.GetFileName(file);
-            scripts.Add(CreateScript(fileName, file, isSchemaScript: fileName.StartsWith('0')));
-        }
+        var topLevel = Directory.EnumerateFiles(databaseDir, "*.sql", SearchOption.TopDirectoryOnly)
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .Select(file => CreateScript(Path.GetFileName(file), file, isSchemaScript: Path.GetFileName(file).StartsWith('0')));
+        scripts.AddRange(topLevel);
 
-        var poolsDir = Path.Combine(databaseDir, PoolsSubdirectory);
+        var poolsDir = Path.Combine(databaseDir, "pools");
         if (Directory.Exists(poolsDir))
         {
-            foreach (var file in EnumerateSqlFiles(poolsDir))
-            {
-                var relativeName = PoolsSubdirectory + "/" + Path.GetFileName(file);
-                scripts.Add(CreateScript(relativeName, file, isSchemaScript: false));
-            }
+            var poolScripts = Directory.EnumerateFiles(poolsDir, "*.sql", SearchOption.TopDirectoryOnly)
+                .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+                .Select(file => CreateScript("pools/" + Path.GetFileName(file), file, isSchemaScript: false));
+            scripts.AddRange(poolScripts);
         }
 
         return scripts;
-    }
-
-    public async Task MigrateAsync(string databaseDir, CancellationToken ct)
-    {
-        var scripts = DiscoverScripts(databaseDir);
-
-        await using var conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
-        await EnsureMigrationTableAsync(conn, ct).ConfigureAwait(false);
-
-        foreach (var script in scripts)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var appliedChecksum = await GetAppliedChecksumAsync(conn, script.RelativeName, ct).ConfigureAwait(false);
-
-            if (appliedChecksum is not null)
-            {
-                if (string.Equals(appliedChecksum, script.Sha256Hex, StringComparison.Ordinal))
-                {
-#pragma warning disable CA1848
-                    _logger.LogInformation("Skipping already applied script '{ScriptName}'.", script.RelativeName);
-#pragma warning restore CA1848
-                    continue;
-                }
-
-                if (script.IsSchemaScript)
-                {
-                    throw new InvalidOperationException(
-                        $"Immutable schema script '{script.RelativeName}' has been modified after being applied.");
-                }
-            }
-
-            await ApplyScriptAsync(conn, script, ct).ConfigureAwait(false);
-        }
-    }
-
-    private static IEnumerable<string> EnumerateSqlFiles(string directory)
-    {
-        return Directory.EnumerateFiles(directory, "*.sql", SearchOption.TopDirectoryOnly)
-            .OrderBy(Path.GetFileName, StringComparer.Ordinal);
     }
 
     private static SqlScript CreateScript(string relativeName, string fullPath, bool isSchemaScript)
@@ -105,57 +61,74 @@ public sealed class SqlMigrator
         return new SqlScript(relativeName, fullPath, content, sha256Hex, isSchemaScript);
     }
 
-    private static async Task EnsureMigrationTableAsync(NpgsqlConnection conn, CancellationToken ct)
+    public async Task MigrateAsync(string databaseDir, CancellationToken ct)
     {
-        const string ddl =
-            "CREATE SCHEMA IF NOT EXISTS bl2; " +
-            "CREATE TABLE IF NOT EXISTS bl2.schema_migration (" +
-            "script_name text PRIMARY KEY, " +
-            "checksum text NOT NULL, " +
-            "applied_at timestamptz NOT NULL DEFAULT now());";
+        var scripts = DiscoverScripts(databaseDir);
 
-        await using var cmd = new NpgsqlCommand(ddl, conn);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await using var conn = await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(false);
+
+        await using (var ensure = conn.CreateCommand())
+        {
+            ensure.CommandText = "CREATE TABLE IF NOT EXISTS schema_migration (script_name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT (datetime('now')));";
+            await ensure.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        foreach (var script in scripts)
+        {
+            ct.ThrowIfCancellationRequested();
+            var appliedChecksum = await GetAppliedChecksumAsync(conn, script.RelativeName, ct).ConfigureAwait(false);
+
+            if (appliedChecksum is not null)
+            {
+                if (string.Equals(appliedChecksum, script.Sha256Hex, StringComparison.Ordinal))
+                {
+#pragma warning disable CA1848
+                    _logger.LogInformation("SQL script '{Script}' already applied.", script.RelativeName);
+#pragma warning restore CA1848
+                    continue;
+                }
+
+                if (script.IsSchemaScript)
+                {
+                    throw new InvalidOperationException($"Immutable schema script '{script.RelativeName}' has been modified after being applied.");
+                }
+            }
+
+            await ApplyScriptAsync(conn, script, ct).ConfigureAwait(false);
+        }
     }
 
-    private static async Task<string?> GetAppliedChecksumAsync(NpgsqlConnection conn, string scriptName, CancellationToken ct)
+    private static async Task<string?> GetAppliedChecksumAsync(SqliteConnection conn, string scriptName, CancellationToken ct)
     {
-        const string sql = "SELECT checksum FROM bl2.schema_migration WHERE script_name = @name;";
-
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddWithValue("name", scriptName);
-
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT checksum FROM schema_migration WHERE script_name = @name;";
+        cmd.Parameters.AddWithValue("@name", scriptName);
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         return result as string;
     }
 
-    private async Task ApplyScriptAsync(NpgsqlConnection conn, SqlScript script, CancellationToken ct)
+    private async Task ApplyScriptAsync(SqliteConnection conn, SqlScript script, CancellationToken ct)
     {
-        await using var tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
-
+        var tx = (SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
-            await using (var scriptCmd = new NpgsqlCommand(script.Content, conn, tx))
+            if (!string.IsNullOrWhiteSpace(script.Content))
             {
-                await scriptCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await using var execute = new SqliteCommand(script.Content, conn, tx);
+                await execute.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            const string upsert =
-                "INSERT INTO bl2.schema_migration (script_name, checksum, applied_at) " +
-                "VALUES (@name, @sum, now()) " +
-                "ON CONFLICT (script_name) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = now();";
-
-            await using (var upsertCmd = new NpgsqlCommand(upsert, conn, tx))
-            {
-                upsertCmd.Parameters.AddWithValue("name", script.RelativeName);
-                upsertCmd.Parameters.AddWithValue("sum", script.Sha256Hex);
-                await upsertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+            await using var upsert = new SqliteCommand(
+                "INSERT INTO schema_migration (script_name, checksum, applied_at) VALUES (@name, @sum, datetime('now')) ON CONFLICT (script_name) DO UPDATE SET checksum = excluded.checksum, applied_at = datetime('now');",
+                conn,
+                tx);
+            upsert.Parameters.AddWithValue("@name", script.RelativeName);
+            upsert.Parameters.AddWithValue("@sum", script.Sha256Hex);
+            await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
             await tx.CommitAsync(ct).ConfigureAwait(false);
-
 #pragma warning disable CA1848
-            _logger.LogInformation("Applied SQL script '{ScriptName}'.", script.RelativeName);
+            _logger.LogInformation("Applied SQL script '{Script}'.", script.RelativeName);
 #pragma warning restore CA1848
         }
         catch (Exception ex)
@@ -167,17 +140,20 @@ public sealed class SqlMigrator
             catch (Exception rollbackEx)
             {
 #pragma warning disable CA1848
-                _logger.LogError(rollbackEx, "Failed to roll back transaction for script '{ScriptName}'.", script.RelativeName);
+                _logger.LogError(rollbackEx, "Failed to roll back transaction for SQL script '{Script}': {Message}", script.RelativeName, rollbackEx.Message);
 #pragma warning restore CA1848
             }
 
 #pragma warning disable CA1848
-            _logger.LogError(ex, "Failed executing SQL script '{ScriptName}'.", script.RelativeName);
+            _logger.LogError(ex, "Failed executing SQL script '{Script}': {Message}", script.RelativeName, ex.Message);
 #pragma warning restore CA1848
-
             throw new InvalidOperationException(
-                $"Failed executing SQL script '{script.RelativeName}': {ex.Message}", ex);
+                string.Format(CultureInfo.InvariantCulture, "Failed executing SQL script '{0}': {1}", script.RelativeName, ex.Message),
+                ex);
+        }
+        finally
+        {
+            await tx.DisposeAsync().ConfigureAwait(false);
         }
     }
 }
-

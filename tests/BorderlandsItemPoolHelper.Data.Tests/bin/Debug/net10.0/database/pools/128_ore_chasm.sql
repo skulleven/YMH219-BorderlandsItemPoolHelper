@@ -1,3 +1,5 @@
--- Loot pools: ore chasm
-CALL bl2.upsert_drop('RobotSlaughter_P', 'Hyperion Slaughter: Round 5', 'named', 'Chère-amie', 1.00, 1, 'community_estimate', 'Quest reward (Lootlemon)');
+﻿-- Loot pools: ore chasm
+INSERT INTO enemy (name, kind, location_id) VALUES ('Hyperion Slaughter: Round 5', 'named', (SELECT location_id FROM location WHERE map_code = 'RobotSlaughter_P')) ON CONFLICT(name, location_id) DO UPDATE SET kind = excluded.kind;
+INSERT INTO loot_pool (enemy_id, pool_code, drop_chance, verification, source) VALUES ((SELECT enemy_id FROM enemy WHERE name = 'Hyperion Slaughter: Round 5' AND location_id = (SELECT location_id FROM location WHERE map_code = 'RobotSlaughter_P')), 'dedicated', 1.00, 'community_estimate', 'Quest reward (Lootlemon)') ON CONFLICT(enemy_id, pool_code) DO UPDATE SET drop_chance = excluded.drop_chance, verification = excluded.verification, source = COALESCE(excluded.source, loot_pool.source);
+INSERT INTO loot_pool_item (loot_pool_id, item_id, weight) VALUES ((SELECT loot_pool_id FROM loot_pool WHERE enemy_id = (SELECT enemy_id FROM enemy WHERE name = 'Hyperion Slaughter: Round 5' AND location_id = (SELECT location_id FROM location WHERE map_code = 'RobotSlaughter_P')) AND pool_code = 'dedicated'), (SELECT item_id FROM item WHERE name = 'Chère-amie'), 1) ON CONFLICT(loot_pool_id, item_id) DO UPDATE SET weight = excluded.weight;
 
