@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BorderlandsItemPoolHelper.Core/BorderlandsItemPoolHelper.Core.csproj" />
+    <Project Path="src/BorderlandsItemPoolHelper.Data/BorderlandsItemPoolHelper.Data.csproj" />
+    <Project Path="src/BorderlandsItemPoolHelper.GameHook/BorderlandsItemPoolHelper.GameHook.csproj" />
+    <Project Path="src/BorderlandsItemPoolHelper.App/BorderlandsItemPoolHelper.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BorderlandsItemPoolHelper.Core.Tests/BorderlandsItemPoolHelper.Core.Tests.csproj" />
+    <Project Path="tests/BorderlandsItemPoolHelper.Data.Tests/BorderlandsItemPoolHelper.Data.Tests.csproj" />
+    <Project Path="tests/BorderlandsItemPoolHelper.GameHook.Tests/BorderlandsItemPoolHelper.GameHook.Tests.csproj" />
+  </Folder>
+</Solution>
+

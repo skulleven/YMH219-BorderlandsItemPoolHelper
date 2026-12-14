@@ -78,6 +78,10 @@
             }
           },
           "centralPackageVersions": {
+            "Avalonia": "11.3.13",
+            "Avalonia.Controls.DataGrid": "11.3.13",
+            "Avalonia.Desktop": "11.3.13",
+            "Avalonia.Themes.Fluent": "11.3.13",
             "DevExpress.Win.Design": "26.1.5",
             "Microsoft.Data.Sqlite": "10.0.0",
             "Microsoft.Extensions.Hosting": "10.0.0",
@@ -87,6 +91,7 @@
             "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
             "System.Security.Cryptography.Pkcs": "10.0.14",
             "System.Security.Cryptography.Xml": "10.0.14",
+            "Tmds.DBus.Protocol": "0.21.3",
             "xunit": "2.9.3",
             "xunit.runner.visualstudio": "3.1.4"
           },
@@ -105,7 +110,7 @@
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
             },
-            "Microsoft.WindowsDesktop.App": {
+            "Microsoft.WindowsDesktop.App.WindowsForms": {
               "privateAssets": "none"
             }
           },
@@ -455,6 +460,10 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "centralPackageVersions": {
+            "Avalonia": "11.3.13",
+            "Avalonia.Controls.DataGrid": "11.3.13",
+            "Avalonia.Desktop": "11.3.13",
+            "Avalonia.Themes.Fluent": "11.3.13",
             "DevExpress.Win.Design": "26.1.5",
             "Microsoft.Data.Sqlite": "10.0.0",
             "Microsoft.Extensions.Hosting": "10.0.0",
@@ -464,6 +473,7 @@
             "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
             "System.Security.Cryptography.Pkcs": "10.0.14",
             "System.Security.Cryptography.Xml": "10.0.14",
+            "Tmds.DBus.Protocol": "0.21.3",
             "xunit": "2.9.3",
             "xunit.runner.visualstudio": "3.1.4"
           },
@@ -834,6 +844,10 @@
             }
           },
           "centralPackageVersions": {
+            "Avalonia": "11.3.13",
+            "Avalonia.Controls.DataGrid": "11.3.13",
+            "Avalonia.Desktop": "11.3.13",
+            "Avalonia.Themes.Fluent": "11.3.13",
             "DevExpress.Win.Design": "26.1.5",
             "Microsoft.Data.Sqlite": "10.0.0",
             "Microsoft.Extensions.Hosting": "10.0.0",
@@ -843,6 +857,7 @@
             "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
             "System.Security.Cryptography.Pkcs": "10.0.14",
             "System.Security.Cryptography.Xml": "10.0.14",
+            "Tmds.DBus.Protocol": "0.21.3",
             "xunit": "2.9.3",
             "xunit.runner.visualstudio": "3.1.4"
           },
@@ -1160,7 +1175,7 @@
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
         "originalTargetFrameworks": [
-          "net10.0-windows"
+          "net10.0"
         ],
         "sources": {
           "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
@@ -1168,9 +1183,9 @@
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
-          "net10.0-windows": {
-            "framework": "net10.0-windows7.0",
-            "targetAlias": "net10.0-windows",
+          "net10.0": {
+            "framework": "net10.0",
+            "targetAlias": "net10.0",
             "projectReferences": {
               "C:\\Users\\ahmetgaming\\source\\repos\\BorderlandsItemPoolHelper\\src\\BorderlandsItemPoolHelper.Core\\BorderlandsItemPoolHelper.Core.csproj": {
                 "projectPath": "C:\\Users\\ahmetgaming\\source\\repos\\BorderlandsItemPoolHelper\\src\\BorderlandsItemPoolHelper.Core\\BorderlandsItemPoolHelper.Core.csproj"
@@ -1192,9 +1207,9 @@
         "SdkAnalysisLevel": "11.0.100"
       },
       "frameworks": {
-        "net10.0-windows": {
-          "framework": "net10.0-windows7.0",
-          "targetAlias": "net10.0-windows",
+        "net10.0": {
+          "framework": "net10.0",
+          "targetAlias": "net10.0",
           "dependencies": {
             "Microsoft.Extensions.Logging.Abstractions": {
               "target": "Package",
@@ -1208,6 +1223,10 @@
             }
           },
           "centralPackageVersions": {
+            "Avalonia": "11.3.13",
+            "Avalonia.Controls.DataGrid": "11.3.13",
+            "Avalonia.Desktop": "11.3.13",
+            "Avalonia.Themes.Fluent": "11.3.13",
             "DevExpress.Win.Design": "26.1.5",
             "Microsoft.Data.Sqlite": "10.0.0",
             "Microsoft.Extensions.Hosting": "10.0.0",
@@ -1217,6 +1236,7 @@
             "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
             "System.Security.Cryptography.Pkcs": "10.0.14",
             "System.Security.Cryptography.Xml": "10.0.14",
+            "Tmds.DBus.Protocol": "0.21.3",
             "xunit": "2.9.3",
             "xunit.runner.visualstudio": "3.1.4"
           },
@@ -1593,6 +1613,10 @@
             }
           },
           "centralPackageVersions": {
+            "Avalonia": "11.3.13",
+            "Avalonia.Controls.DataGrid": "11.3.13",
+            "Avalonia.Desktop": "11.3.13",
+            "Avalonia.Themes.Fluent": "11.3.13",
             "DevExpress.Win.Design": "26.1.5",
             "Microsoft.Data.Sqlite": "10.0.0",
             "Microsoft.Extensions.Hosting": "10.0.0",
@@ -1602,6 +1626,7 @@
             "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
             "System.Security.Cryptography.Pkcs": "10.0.14",
             "System.Security.Cryptography.Xml": "10.0.14",
+            "Tmds.DBus.Protocol": "0.21.3",
             "xunit": "2.9.3",
             "xunit.runner.visualstudio": "3.1.4"
           },

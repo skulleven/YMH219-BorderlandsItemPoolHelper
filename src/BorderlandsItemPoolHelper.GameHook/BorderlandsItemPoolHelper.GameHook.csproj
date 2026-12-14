@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>BorderlandsItemPoolHelper.GameHook</RootNamespace>
     <AssemblyName>BorderlandsItemPoolHelper.GameHook</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

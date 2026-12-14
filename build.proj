@@ -1,0 +1,54 @@
+<Project DefaultTargets="Build">
+  <PropertyGroup>
+    <TargetOs Condition="'$(TargetOs)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux</TargetOs>
+    <TargetOs Condition="'$(TargetOs)' == ''">windows</TargetOs>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SharedProject Include="src\BorderlandsItemPoolHelper.Core\BorderlandsItemPoolHelper.Core.csproj" />
+    <SharedProject Include="src\BorderlandsItemPoolHelper.Data\BorderlandsItemPoolHelper.Data.csproj" />
+    <SharedProject Include="src\BorderlandsItemPoolHelper.GameHook\BorderlandsItemPoolHelper.GameHook.csproj" />
+
+    <WindowsAppProject Include="src\BorderlandsItemPoolHelper.App\BorderlandsItemPoolHelper.App.csproj" />
+    <LinuxAppProject Include="src\BorderlandsItemPoolHelper.App.Linux\BorderlandsItemPoolHelper.App.Linux.csproj" />
+
+    <TestProject Include="tests\BorderlandsItemPoolHelper.Core.Tests\BorderlandsItemPoolHelper.Core.Tests.csproj" />
+    <TestProject Include="tests\BorderlandsItemPoolHelper.Data.Tests\BorderlandsItemPoolHelper.Data.Tests.csproj" />
+    <TestProject Include="tests\BorderlandsItemPoolHelper.GameHook.Tests\BorderlandsItemPoolHelper.GameHook.Tests.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetOs)' == 'windows'">
+    <ProjectToBuild Include="@(SharedProject);@(WindowsAppProject);@(TestProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetOs)' == 'linux'">
+    <ProjectToBuild Include="@(SharedProject);@(LinuxAppProject);@(TestProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetOs)' == 'all'">
+    <ProjectToBuild Include="@(SharedProject);@(WindowsAppProject);@(LinuxAppProject);@(TestProject)" />
+  </ItemGroup>
+
+  <Target Name="ValidateTargetOs">
+    <Error Condition="'$(TargetOs)' != 'windows' and '$(TargetOs)' != 'linux' and '$(TargetOs)' != 'all'"
+           Text="Unsupported TargetOs '$(TargetOs)'. Use -p:TargetOs=windows, -p:TargetOs=linux, or -p:TargetOs=all." />
+  </Target>
+
+  <Target Name="Restore" DependsOnTargets="ValidateTargetOs">
+    <MSBuild Projects="@(ProjectToBuild)" Targets="Restore" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="Build" DependsOnTargets="ValidateTargetOs">
+    <MSBuild Projects="@(ProjectToBuild)" Targets="Build" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="Clean" DependsOnTargets="ValidateTargetOs">
+    <MSBuild Projects="@(ProjectToBuild)" Targets="Clean" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="VSTest" DependsOnTargets="ValidateTargetOs">
+    <MSBuild Projects="@(TestProject)" Targets="VSTest" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
+  </Target>
+</Project>
+

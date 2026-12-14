@@ -4,6 +4,7 @@
     <Project Path="src/BorderlandsItemPoolHelper.Data/BorderlandsItemPoolHelper.Data.csproj" />
     <Project Path="src/BorderlandsItemPoolHelper.GameHook/BorderlandsItemPoolHelper.GameHook.csproj" />
     <Project Path="src/BorderlandsItemPoolHelper.App/BorderlandsItemPoolHelper.App.csproj" />
+    <Project Path="src/BorderlandsItemPoolHelper.App.Linux/BorderlandsItemPoolHelper.App.Linux.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BorderlandsItemPoolHelper.Core.Tests/BorderlandsItemPoolHelper.Core.Tests.csproj" />

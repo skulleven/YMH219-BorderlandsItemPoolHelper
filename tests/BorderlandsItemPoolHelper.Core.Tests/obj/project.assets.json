@@ -929,6 +929,10 @@
           }
         },
         "centralPackageVersions": {
+          "Avalonia": "11.3.13",
+          "Avalonia.Controls.DataGrid": "11.3.13",
+          "Avalonia.Desktop": "11.3.13",
+          "Avalonia.Themes.Fluent": "11.3.13",
           "DevExpress.Win.Design": "26.1.5",
           "Microsoft.Data.Sqlite": "10.0.0",
           "Microsoft.Extensions.Hosting": "10.0.0",
@@ -938,6 +942,7 @@
           "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
           "System.Security.Cryptography.Pkcs": "10.0.14",
           "System.Security.Cryptography.Xml": "10.0.14",
+          "Tmds.DBus.Protocol": "0.21.3",
           "xunit": "2.9.3",
           "xunit.runner.visualstudio": "3.1.4"
         },
