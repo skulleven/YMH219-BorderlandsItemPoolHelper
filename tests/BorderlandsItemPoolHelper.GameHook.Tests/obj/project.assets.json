@@ -2788,7 +2788,7 @@
           "bin/placeholder/BorderlandsItemPoolHelper.App.dll": {}
         },
         "frameworkReferences": [
-          "Microsoft.WindowsDesktop.App.WindowsForms"
+          "Microsoft.WindowsDesktop.App"
         ]
       },
       "BorderlandsItemPoolHelper.Core/1.0.0": {
