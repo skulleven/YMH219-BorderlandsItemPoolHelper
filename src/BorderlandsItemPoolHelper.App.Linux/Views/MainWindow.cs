@@ -11,6 +11,8 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using BorderlandsItemPoolHelper.App.Linux.Gpu;
+using BorderlandsItemPoolHelper.App.Linux.Wayland;
 using BorderlandsItemPoolHelper.Core;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +30,8 @@ public sealed class MainWindow : Window
     private readonly IDropRepository _repository;
     private readonly ILocationProvider _locationProvider;
     private readonly OverlayWindow _overlayWindow;
+    private readonly GpuProfile _gpuProfile;
+    private readonly GpuPreference _gpuPreference;
     private readonly ILogger<MainWindow> _logger;
 
     private readonly ObservableCollection<MainDropRow> _rows = new();
@@ -35,6 +39,7 @@ public sealed class MainWindow : Window
 
     private readonly Button _overlayToggleButton;
     private readonly Button _lockToggleButton;
+    private readonly Button _cornerButton;
     private readonly Button _legendaryOnlyButton;
     private readonly Button _refreshButton;
     private readonly TextBlock _hookStatus;
@@ -50,11 +55,15 @@ public sealed class MainWindow : Window
         IDropRepository repository,
         ILocationProvider locationProvider,
         OverlayWindow overlayWindow,
+        GpuProfile gpuProfile,
+        GpuPreference gpuPreference,
         ILogger<MainWindow> logger)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
         _overlayWindow = overlayWindow ?? throw new ArgumentNullException(nameof(overlayWindow));
+        _gpuProfile = gpuProfile ?? throw new ArgumentNullException(nameof(gpuProfile));
+        _gpuPreference = gpuPreference;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         Title = "ECHO-net Loot Pools (Linux Proton)";
@@ -63,6 +72,7 @@ public sealed class MainWindow : Window
 
         _overlayToggleButton = CreateYellowButton("OVERLAY: ON");
         _lockToggleButton = CreateYellowButton("UNLOCK OVERLAY");
+        _cornerButton = CreateYellowButton($"CORNER: {_overlayWindow.CurrentCorner}");
         _legendaryOnlyButton = CreateYellowButton("LEGENDARY+ ONLY");
         _refreshButton = CreateYellowButton("REFRESH POOLS");
         _hookStatus = CreateStatusText("HOOK: WaitingForProcess");
@@ -75,6 +85,7 @@ public sealed class MainWindow : Window
 
         _overlayToggleButton.Click += OnOverlayToggleClicked;
         _lockToggleButton.Click += OnLockToggleClicked;
+        _cornerButton.Click += OnCornerClicked;
         _legendaryOnlyButton.Click += OnLegendaryOnlyClicked;
         _refreshButton.Click += OnRefreshClicked;
         _searchBox.TextChanged += OnSearchTextChanged;
@@ -93,6 +104,7 @@ public sealed class MainWindow : Window
     {
         _overlayToggleButton.Click -= OnOverlayToggleClicked;
         _lockToggleButton.Click -= OnLockToggleClicked;
+        _cornerButton.Click -= OnCornerClicked;
         _legendaryOnlyButton.Click -= OnLegendaryOnlyClicked;
         _refreshButton.Click -= OnRefreshClicked;
         _searchBox.TextChanged -= OnSearchTextChanged;
@@ -134,16 +146,24 @@ public sealed class MainWindow : Window
         var buttonStack = new StackPanel { Spacing = 8 };
         buttonStack.Children.Add(_overlayToggleButton);
         buttonStack.Children.Add(_lockToggleButton);
+        buttonStack.Children.Add(_cornerButton);
         buttonStack.Children.Add(_legendaryOnlyButton);
         buttonStack.Children.Add(_refreshButton);
 
-        var statusStack = new StackPanel { Spacing = 2 };
+        var statusStack = new StackPanel { Spacing = 3 };
         statusStack.Children.Add(_hookStatus);
         statusStack.Children.Add(_mapStatus);
         statusStack.Children.Add(_countStatus);
         statusStack.Children.Add(new TextBlock
         {
-            Text = "KDE Plasma Wayland + Proton (XWayland): use borderless/windowed mode.",
+            Text = $"OVERLAY: {_overlayWindow.BackendDescription}",
+            Foreground = YellowActive,
+            FontSize = 9,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        statusStack.Children.Add(new TextBlock
+        {
+            Text = $"GPU ({_gpuPreference}): {_gpuProfile.Summary}",
             Foreground = new SolidColorBrush(Color.Parse("#B8D8E8")),
             FontSize = 9,
             TextWrapping = TextWrapping.Wrap,
@@ -169,7 +189,7 @@ public sealed class MainWindow : Window
 
         return new Border
         {
-            Width = 240,
+            Width = 248,
             Background = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -333,14 +353,7 @@ public sealed class MainWindow : Window
     {
         _overlayOn = !_overlayOn;
         UpdateToggleButtonStyle();
-        if (_overlayOn && !_overlayWindow.IsVisible)
-        {
-            _overlayWindow.Show();
-        }
-        else if (!_overlayOn && _overlayWindow.IsVisible)
-        {
-            _overlayWindow.Hide();
-        }
+        _overlayWindow.SetOverlayVisible(_overlayOn);
     }
 
     private void OnLockToggleClicked(object? sender, RoutedEventArgs e)
@@ -348,6 +361,12 @@ public sealed class MainWindow : Window
         _overlayWindow.SetClickThrough(!_overlayWindow.IsClickThrough);
         _lockToggleButton.Background = _overlayWindow.IsClickThrough ? YellowActive : YellowInactive;
         _lockToggleButton.Content = _overlayWindow.IsClickThrough ? "UNLOCK OVERLAY" : "LOCK OVERLAY";
+    }
+
+    private void OnCornerClicked(object? sender, RoutedEventArgs e)
+    {
+        OverlayCorner next = _overlayWindow.CycleCorner();
+        _cornerButton.Content = $"CORNER: {next}";
     }
 
     private void OnLegendaryOnlyClicked(object? sender, RoutedEventArgs e)
@@ -522,4 +541,3 @@ internal sealed class MainDropRow
 
     public bool IsHuntTarget { get; set; }
 }
-

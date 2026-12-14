@@ -9,6 +9,7 @@
     <Project Path="tests/BorderlandsItemPoolHelper.Core.Tests/BorderlandsItemPoolHelper.Core.Tests.csproj" />
     <Project Path="tests/BorderlandsItemPoolHelper.Data.Tests/BorderlandsItemPoolHelper.Data.Tests.csproj" />
     <Project Path="tests/BorderlandsItemPoolHelper.GameHook.Tests/BorderlandsItemPoolHelper.GameHook.Tests.csproj" />
+    <Project Path="tests/BorderlandsItemPoolHelper.App.Linux.Tests/BorderlandsItemPoolHelper.App.Linux.Tests.csproj" />
   </Folder>
 </Solution>
 

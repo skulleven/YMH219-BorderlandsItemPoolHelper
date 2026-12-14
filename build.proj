@@ -16,18 +16,22 @@
     <TestProject Include="tests\BorderlandsItemPoolHelper.Core.Tests\BorderlandsItemPoolHelper.Core.Tests.csproj" />
     <TestProject Include="tests\BorderlandsItemPoolHelper.Data.Tests\BorderlandsItemPoolHelper.Data.Tests.csproj" />
     <TestProject Include="tests\BorderlandsItemPoolHelper.GameHook.Tests\BorderlandsItemPoolHelper.GameHook.Tests.csproj" />
+    <LinuxTestProject Include="tests\BorderlandsItemPoolHelper.App.Linux.Tests\BorderlandsItemPoolHelper.App.Linux.Tests.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetOs)' == 'windows'">
     <ProjectToBuild Include="@(SharedProject);@(WindowsAppProject);@(TestProject)" />
+    <ProjectToTest Include="@(TestProject)" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetOs)' == 'linux'">
-    <ProjectToBuild Include="@(SharedProject);@(LinuxAppProject);@(TestProject)" />
+    <ProjectToBuild Include="@(SharedProject);@(LinuxAppProject);@(TestProject);@(LinuxTestProject)" />
+    <ProjectToTest Include="@(TestProject);@(LinuxTestProject)" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetOs)' == 'all'">
-    <ProjectToBuild Include="@(SharedProject);@(WindowsAppProject);@(LinuxAppProject);@(TestProject)" />
+    <ProjectToBuild Include="@(SharedProject);@(WindowsAppProject);@(LinuxAppProject);@(TestProject);@(LinuxTestProject)" />
+    <ProjectToTest Include="@(TestProject);@(LinuxTestProject)" />
   </ItemGroup>
 
   <Target Name="ValidateTargetOs">
@@ -48,7 +52,7 @@
   </Target>
 
   <Target Name="VSTest" DependsOnTargets="ValidateTargetOs">
-    <MSBuild Projects="@(TestProject)" Targets="VSTest" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
+    <MSBuild Projects="@(ProjectToTest)" Targets="VSTest" Properties="TargetOs=$(TargetOs);Configuration=$(Configuration)" />
   </Target>
 </Project>
 

@@ -11,6 +11,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using BorderlandsItemPoolHelper.App.Linux.Wayland;
 using BorderlandsItemPoolHelper.Core;
@@ -31,6 +32,10 @@ public sealed record LinuxOverlayRow(
 
 public sealed class OverlayWindow : Window
 {
+    private const int OverlayWidth = 420;
+    private const int OverlayHeight = 540;
+    private const int DefaultMargin = 24;
+
     private static readonly IBrush PanelBackground = new SolidColorBrush(Color.Parse("#183242"));
     private static readonly IBrush PanelBorder = new SolidColorBrush(Color.Parse("#0B161E"));
     private static readonly IBrush BevelBorder = new SolidColorBrush(Color.Parse("#63C5E8"));
@@ -45,7 +50,12 @@ public sealed class OverlayWindow : Window
     private readonly TextBlock _lockBadge;
     private readonly TextBlock _locationText;
     private readonly ItemsControl _itemsControl;
+    private readonly Control _rootLayout;
     private readonly ObservableCollection<LinuxOverlayRow> _rows = new();
+    private readonly WaylandLayerShellSurface? _layerShell;
+    private readonly byte[] _frameBuffer = new byte[OverlayWidth * OverlayHeight * 4];
+
+    private bool _overlayVisible = true;
 
     public OverlayWindow(
         IDropRepository repository,
@@ -60,16 +70,24 @@ public sealed class OverlayWindow : Window
         SystemDecorations = SystemDecorations.None;
         CanResize = false;
         Topmost = true;
-        Width = 420;
-        Height = 540;
+        Width = OverlayWidth;
+        Height = OverlayHeight;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
 
         _headerText = CreateHeaderText();
         _lockBadge = CreateBadgeText();
         _locationText = CreateLocationText();
         _itemsControl = CreateItemsControl();
+        _rootLayout = BuildLayout();
+        Content = _rootLayout;
 
-        Content = BuildLayout();
+        _layerShell = WaylandLayerShellSurface.TryCreate(
+            OverlayWidth,
+            OverlayHeight,
+            OverlayCorner.TopRight,
+            DefaultMargin,
+            clickThrough: true,
+            _logger);
 
         _locationProvider.LocationChanged += OnLocationChanged;
         _locationProvider.StatusChanged += OnStatusChanged;
@@ -77,23 +95,102 @@ public sealed class OverlayWindow : Window
         SetClickThrough(true);
     }
 
+    public bool IsWaylandLayerShellActive => _layerShell is not null;
+
+    public string BackendDescription => _layerShell is not null
+        ? "Wayland zwlr_layer_shell_v1 (OVERLAY)"
+        : "X11/XWayland EWMH Fallback";
+
+    public OverlayCorner CurrentCorner => _layerShell?.Corner ?? OverlayCorner.TopRight;
+
     public bool IsClickThrough { get; private set; } = true;
 
     public string? CurrentMapCode { get; private set; }
 
     public event EventHandler<bool>? ClickThroughChanged;
 
+    public void SetOverlayVisible(bool visible)
+    {
+        _overlayVisible = visible;
+        if (_layerShell is not null)
+        {
+            _layerShell.SetVisible(visible);
+            if (visible)
+            {
+                PresentToLayerShell();
+            }
+
+            return;
+        }
+
+        if (visible && !IsVisible)
+        {
+            Show();
+            WaylandOverlayInterop.ConfigureOverlayWindow(this, IsClickThrough, _logger);
+        }
+        else if (!visible && IsVisible)
+        {
+            Hide();
+        }
+    }
+
+    public OverlayCorner CycleCorner()
+    {
+        OverlayCorner next = CurrentCorner switch
+        {
+            OverlayCorner.TopRight => OverlayCorner.TopLeft,
+            OverlayCorner.TopLeft => OverlayCorner.BottomLeft,
+            OverlayCorner.BottomLeft => OverlayCorner.BottomRight,
+            _ => OverlayCorner.TopRight,
+        };
+
+        if (_layerShell is not null)
+        {
+            _layerShell.SetCorner(next, DefaultMargin);
+            PresentToLayerShell();
+        }
+
+        return next;
+    }
+
     public void SetClickThrough(bool enabled)
     {
         IsClickThrough = enabled;
-        WaylandOverlayInterop.ConfigureOverlayWindow(this, enabled, _logger);
+
+        if (_layerShell is not null)
+        {
+            _layerShell.SetClickThrough(enabled);
+        }
+        else
+        {
+            WaylandOverlayInterop.ConfigureOverlayWindow(this, enabled, _logger);
+        }
 
         _lockBadge.Text = enabled ? "LOCK" : "DRAG";
         _lockBadge.Background = enabled ? YellowActive : YellowInactive;
         _headerText.Text = enabled ? "[LOCKED]" : "[DRAG]";
         Cursor = enabled ? new Cursor(StandardCursorType.Arrow) : new Cursor(StandardCursorType.SizeAll);
 
+        if (_layerShell is not null)
+        {
+            PresentToLayerShell();
+        }
+
         ClickThroughChanged?.Invoke(this, enabled);
+    }
+
+    public void CloseOverlay()
+    {
+        _layerShell?.Dispose();
+        if (IsVisible)
+        {
+            Close();
+        }
+        else
+        {
+            _locationProvider.LocationChanged -= OnLocationChanged;
+            _locationProvider.StatusChanged -= OnStatusChanged;
+        }
     }
 
     public async Task RefreshAsync(CancellationToken ct)
@@ -116,6 +213,11 @@ public sealed class OverlayWindow : Window
             {
                 _rows.Add(row);
             }
+
+            if (_layerShell is not null && _overlayVisible)
+            {
+                PresentToLayerShell();
+            }
         });
     }
 
@@ -123,7 +225,43 @@ public sealed class OverlayWindow : Window
     {
         _locationProvider.LocationChanged -= OnLocationChanged;
         _locationProvider.StatusChanged -= OnStatusChanged;
+        _layerShell?.Dispose();
         base.OnClosed(e);
+    }
+
+    private void PresentToLayerShell()
+    {
+        if (_layerShell is null || !_overlayVisible)
+        {
+            return;
+        }
+
+        try
+        {
+            var pixelSize = new PixelSize(OverlayWidth, OverlayHeight);
+            var size = new Size(OverlayWidth, OverlayHeight);
+            _rootLayout.Measure(size);
+            _rootLayout.Arrange(new Rect(size));
+
+            using var rtb = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
+            rtb.Render(_rootLayout);
+
+            unsafe
+            {
+                fixed (byte* ptr = _frameBuffer)
+                {
+                    rtb.CopyPixels(new PixelRect(pixelSize), (nint)ptr, _frameBuffer.Length, OverlayWidth * 4);
+                }
+            }
+
+            _layerShell.PresentBgraFrame(_frameBuffer, OverlayWidth, OverlayHeight);
+        }
+        catch (Exception ex)
+        {
+#pragma warning disable CA1848
+            _logger.LogWarning(ex, "Wayland layer-shell frame presentation failed.");
+#pragma warning restore CA1848
+        }
     }
 
     private static IReadOnlyList<LinuxOverlayRow> BuildRows(
@@ -280,7 +418,7 @@ public sealed class OverlayWindow : Window
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (IsClickThrough)
+        if (IsClickThrough || _layerShell is not null)
         {
             return;
         }
@@ -405,6 +543,10 @@ public sealed class OverlayWindow : Window
         {
             string map = string.IsNullOrEmpty(CurrentMapCode) ? status.ToString() : CurrentMapCode;
             _locationText.Text = $"MAP: {map}";
+            if (_layerShell is not null && _overlayVisible)
+            {
+                PresentToLayerShell();
+            }
         });
         _ = RefreshSafeAsync();
     }
@@ -439,4 +581,3 @@ public sealed class OverlayWindow : Window
         }
     }
 }
-

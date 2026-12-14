@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BorderlandsItemPoolHelper.App.Linux")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+876f1fcb1ddebfccb8027d6ba1a56a167e57c113")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+728cd37cd5848dae8358d2705108e01a23bfbe8e")]
 [assembly: System.Reflection.AssemblyProductAttribute("BorderlandsItemPoolHelper.App.Linux")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BorderlandsItemPoolHelper.App.Linux")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

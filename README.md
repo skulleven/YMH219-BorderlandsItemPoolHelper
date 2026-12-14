@@ -113,7 +113,7 @@ Platform-specific solution files (`BorderlandsItemPoolHelper.Linux.slnx` and `Bo
 
 ---
 
-## Linux (Proton + KDE Plasma Wayland) Setup
+## Linux (Proton + KDE Plasma Wayland + Multi-GPU Laptops) Setup
 
 1. **Force Proton in Steam:** Right-click *Borderlands 2* → **Properties** → **Compatibility** → enable **Force the use of a specific Steam Play compatibility tool** (Proton). The Linux hook intentionally ignores the native Linux ELF build.
 2. **Allow `process_vm_readv`:** Grant `CAP_SYS_PTRACE` to the published binary (recommended) or temporarily relax Yama ptrace:
@@ -121,12 +121,25 @@ Platform-specific solution files (`BorderlandsItemPoolHelper.Linux.slnx` and `Bo
    sudo setcap cap_sys_ptrace=eip ./BorderlandsItemPoolHelper.App.Linux
    # or temporarily: sudo sysctl -w kernel.yama.ptrace_scope=0
    ```
-3. **KDE Plasma Wayland + XWayland Overlay Tip:**
-   - Run Borderlands 2 in **Windowed** or **Borderless Windowed** mode.
-   - In KDE **System Settings → Window Management → Window Rules**, add a rule matching Window Title `ECHO-net Overlay` with **Keep above others = Force → Yes** so KWin keeps the Wayland overlay above the XWayland game surface.
-4. **Run / Diagnose on Linux:**
+3. **KWin Wayland Overlay (`zwlr_layer_shell_v1` `LAYER_OVERLAY`):**
+   - On KDE Plasma Wayland, the overlay automatically connects directly to `$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY`, binds `zwlr_layer_shell_v1`, and creates a `ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY` (`layer = 3`) `wl_shm` surface with `keyboard_interactivity = NONE` and an empty `wl_region` (`wl_surface.set_input_region`) for true compositor-level click-through **above Fullscreen and Fullscreen Windowed XWayland/Proton games** — no manual KWin Window Rules required.
+   - Use the **CORNER** button in the sidebar to move the overlay between `TopRight`, `TopLeft`, `BottomLeft`, and `BottomRight`.
+4. **Multi-GPU Hybrid Laptops (NVIDIA + Intel / AMD Optimus & PRIME):**
+   - On hybrid NVIDIA + Intel laptops, `Auto` mode automatically keeps the helper UI off the NVIDIA dGPU (`Software` + `wl_shm` Wayland overlay) so it never collides with Proton's NVIDIA PRIME Render Offload or triggers XWayland explicit-sync stalls/black frames.
+   - Launch Borderlands 2 in Steam with:
+     ```bash
+     __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only %command%
+     ```
+   - Override the helper's GPU policy if needed (e.g. MUX switch / external monitor wired directly to NVIDIA):
+     ```bash
+     dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --gpu=auto      # default (safe for hybrid Intel+NVIDIA)
+     dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --gpu=intel     # force Intel iGPU (EGL/Software)
+     dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --gpu=nvidia    # force NVIDIA PRIME offload (GLX)
+     dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --gpu=software  # pure CPU software rendering
+     ```
+5. **Diagnostics on Linux:**
    ```bash
-   dotnet run --project src/BorderlandsItemPoolHelper.App.Linux
+   dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --gpu-info
    dotnet run --project src/BorderlandsItemPoolHelper.App.Linux -- --dump-map
    ```
 

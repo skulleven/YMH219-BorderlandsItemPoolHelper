@@ -35,14 +35,15 @@ public sealed class App : Application
                 repository,
                 locationProvider,
                 overlayWindow,
+                Program.ActiveGpuProfile,
+                Program.ActiveGpuPreference,
                 loggerFactory.CreateLogger<MainWindow>());
 
-            overlayWindow.Show();
+            overlayWindow.SetOverlayVisible(true);
             desktop.MainWindow = mainWindow;
-            mainWindow.Closed += (_, _) => overlayWindow.Close();
+            mainWindow.Closed += (_, _) => overlayWindow.CloseOverlay();
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 }
-
