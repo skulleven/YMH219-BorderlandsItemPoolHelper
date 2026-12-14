@@ -97,3 +97,5 @@ C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsIte
 C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsItemPoolHelper.Core.Tests\obj\Debug\net10.0\BorderlandsItemPoolHelper.Core.Tests.pdb
 C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsItemPoolHelper.Core.Tests\obj\Debug\net10.0\BorderlandsItemPoolHelper.Core.Tests.genruntimeconfig.cache
 C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsItemPoolHelper.Core.Tests\obj\Debug\net10.0\ref\BorderlandsItemPoolHelper.Core.Tests.dll
+C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsItemPoolHelper.Core.Tests\bin\Debug\net10.0\BorderlandsItemPoolHelper.Core.Tests.runtimeconfig.dev.json
+C:\Users\ahmetgaming\source\repos\BorderlandsItemPoolHelper\tests\BorderlandsItemPoolHelper.Core.Tests\obj\Debug\net10.0\BorderlandsItemPoolHelper.Core.Tests.sourcelink.json

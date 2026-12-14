@@ -29,7 +29,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.XtraCharts.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraCharts.v26.1.dll"
           }
         }
       },
@@ -40,7 +41,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Charts.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Charts.v26.1.Core.dll"
           }
         }
       },
@@ -51,7 +53,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.CodeParser.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.CodeParser.v26.1.dll"
           }
         }
       },
@@ -59,7 +62,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Data.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Data.v26.1.dll"
           }
         }
       },
@@ -72,7 +76,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Data.Desktop.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Data.Desktop.v26.1.dll"
           }
         }
       },
@@ -92,7 +97,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.DataAccess.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.DataAccess.v26.1.dll"
           }
         }
       },
@@ -119,7 +125,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.DataAccess.v26.1.UI.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.DataAccess.v26.1.UI.dll"
           }
         }
       },
@@ -131,7 +138,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.DataVisualization.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.DataVisualization.v26.1.Core.dll"
           }
         }
       },
@@ -145,7 +153,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Diagram.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Diagram.v26.1.Core.dll"
           }
         }
       },
@@ -156,7 +165,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Drawing.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Drawing.v26.1.dll"
           }
         }
       },
@@ -169,7 +179,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.XtraGauges.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraGauges.v26.1.Core.dll"
           }
         }
       },
@@ -181,7 +192,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Images.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Images.v26.1.dll"
           }
         }
       },
@@ -194,7 +206,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Map.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Map.v26.1.Core.dll"
           }
         }
       },
@@ -202,7 +215,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Mvvm.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Mvvm.v26.1.dll"
           }
         }
       },
@@ -216,20 +230,21 @@
         "runtime": {
           "lib/net8.0/DevExpress.Office.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Office.v26.1.Core.dll"
           }
         }
       },
       "DevExpress.Pdf.Core/26.1.5": {
         "dependencies": {
           "DevExpress.Data": "26.1.5",
-          "DevExpress.Drawing": "26.1.5",
-          "System.Security.Cryptography.Pkcs": "10.0.14"
+          "DevExpress.Drawing": "26.1.5"
         },
         "runtime": {
           "lib/net8.0/DevExpress.Pdf.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Pdf.v26.1.Core.dll"
           }
         }
       },
@@ -242,7 +257,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Pdf.v26.1.Drawing.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Pdf.v26.1.Drawing.dll"
           }
         }
       },
@@ -256,7 +272,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.PivotGrid.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.PivotGrid.v26.1.Core.dll"
           }
         }
       },
@@ -266,13 +283,13 @@
           "DevExpress.Drawing": "26.1.5",
           "DevExpress.Pdf.Core": "26.1.5",
           "DevExpress.Pdf.Drawing": "26.1.5",
-          "System.Security.Cryptography.Xml": "10.0.14",
           "System.ServiceModel.Http": "8.1.2"
         },
         "runtime": {
           "lib/net8.0/DevExpress.Printing.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Printing.v26.1.Core.dll"
           }
         }
       },
@@ -298,7 +315,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.XtraReports.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraReports.v26.1.dll"
           }
         }
       },
@@ -313,7 +331,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.RichEdit.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.RichEdit.v26.1.Core.dll"
           }
         }
       },
@@ -328,7 +347,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.RichEdit.v26.1.Export.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.RichEdit.v26.1.Export.dll"
           }
         }
       },
@@ -339,7 +359,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.XtraScheduler.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.Core.dll"
           }
         }
       },
@@ -356,7 +377,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraScheduler.v26.1.Core.Desktop.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.Core.Desktop.dll"
           }
         }
       },
@@ -368,7 +390,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Sparkline.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Sparkline.v26.1.Core.dll"
           }
         }
       },
@@ -379,7 +402,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.SpellChecker.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.SpellChecker.v26.1.Core.dll"
           }
         }
       },
@@ -397,7 +421,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.Spreadsheet.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Spreadsheet.v26.1.Core.dll"
           }
         }
       },
@@ -412,7 +437,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.XtraTreeMap.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraTreeMap.v26.1.dll"
           }
         }
       },
@@ -423,7 +449,8 @@
         "runtime": {
           "lib/net8.0/DevExpress.TreeMap.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.TreeMap.v26.1.Core.dll"
           }
         }
       },
@@ -437,7 +464,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Utils.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Utils.v26.1.dll"
           }
         }
       },
@@ -459,7 +487,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Utils.v26.1.UI.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Utils.v26.1.UI.dll"
           }
         }
       },
@@ -480,11 +509,13 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraNavBar.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraNavBar.v26.1.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraWizard.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraWizard.v26.1.dll"
           }
         }
       },
@@ -509,15 +540,18 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraCharts.v26.1.Extensions.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraCharts.v26.1.Extensions.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraCharts.v26.1.UI.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraCharts.v26.1.UI.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraCharts.v26.1.Wizard.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraCharts.v26.1.Wizard.dll"
           }
         }
       },
@@ -557,7 +591,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraDiagram.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraDiagram.v26.1.dll"
           }
         }
       },
@@ -575,7 +610,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraDialogs.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraDialogs.v26.1.dll"
           }
         }
       },
@@ -587,7 +623,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.Dialogs.v26.1.Core.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Dialogs.v26.1.Core.dll"
           }
         }
       },
@@ -605,7 +642,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraGantt.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraGantt.v26.1.dll"
           }
         }
       },
@@ -623,11 +661,13 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraGauges.v26.1.Presets.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraGauges.v26.1.Presets.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraGauges.v26.1.Win.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraGauges.v26.1.Win.dll"
           }
         }
       },
@@ -644,7 +684,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraGrid.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraGrid.v26.1.dll"
           }
         }
       },
@@ -663,7 +704,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraMap.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraMap.v26.1.dll"
           }
         }
       },
@@ -679,15 +721,18 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraBars.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraBars.v26.1.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraEditors.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraEditors.v26.1.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraLayout.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraLayout.v26.1.dll"
           }
         }
       },
@@ -706,7 +751,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraPdfViewer.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraPdfViewer.v26.1.dll"
           }
         }
       },
@@ -723,7 +769,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraPivotGrid.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraPivotGrid.v26.1.dll"
           }
         }
       },
@@ -741,7 +788,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraPrinting.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraPrinting.v26.1.dll"
           }
         }
       },
@@ -777,7 +825,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraReports.v26.1.Extensions.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraReports.v26.1.Extensions.dll"
           }
         }
       },
@@ -799,7 +848,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraRichEdit.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraRichEdit.v26.1.dll"
           }
         }
       },
@@ -819,7 +869,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraScheduler.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.dll"
           }
         }
       },
@@ -845,11 +896,13 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraScheduler.v26.1.Extensions.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.Extensions.dll"
           },
           "lib/net8.0-windows/DevExpress.XtraScheduler.v26.1.Reporting.Extensions.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.Reporting.Extensions.dll"
           }
         }
       },
@@ -869,7 +922,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraScheduler.v26.1.Reporting.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraScheduler.v26.1.Reporting.dll"
           }
         }
       },
@@ -885,7 +939,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraSpellChecker.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraSpellChecker.v26.1.dll"
           }
         }
       },
@@ -916,7 +971,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraSpreadsheet.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraSpreadsheet.v26.1.dll"
           }
         }
       },
@@ -932,7 +988,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraTreeList.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraTreeList.v26.1.dll"
           }
         }
       },
@@ -951,7 +1008,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraTreeMap.v26.1.UI.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraTreeMap.v26.1.UI.dll"
           }
         }
       },
@@ -968,7 +1026,8 @@
         "runtime": {
           "lib/net8.0-windows/DevExpress.XtraVerticalGrid.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.XtraVerticalGrid.v26.1.dll"
           }
         }
       },
@@ -976,14 +1035,14 @@
         "dependencies": {
           "DevExpress.Data": "26.1.5",
           "Microsoft.Extensions.DependencyInjection": "10.0.0",
-          "System.Security.Cryptography.Xml": "10.0.14",
           "System.ServiceModel.Http": "8.1.2",
           "System.ServiceModel.NetTcp": "8.1.2"
         },
         "runtime": {
           "lib/net8.0/DevExpress.Xpo.v26.1.dll": {
             "assemblyVersion": "26.1.5.0",
-            "fileVersion": "26.1.5.0"
+            "fileVersion": "26.1.5.0",
+            "localPath": "DevExpress.Xpo.v26.1.dll"
           }
         }
       },
@@ -991,7 +1050,8 @@
         "runtime": {
           "lib/net8.0/Microsoft.VisualStudio.CodeCoverage.Shim.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.225.12603"
+            "fileVersion": "17.1400.225.12603",
+            "localPath": "Microsoft.VisualStudio.CodeCoverage.Shim.dll"
           }
         }
       },
@@ -1003,7 +1063,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.dll"
           }
         }
       },
@@ -1014,7 +1075,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.Abstractions.dll"
           }
         }
       },
@@ -1026,7 +1088,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.Binder.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.Binder.dll"
           }
         }
       },
@@ -1038,7 +1101,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.CommandLine.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.CommandLine.dll"
           }
         }
       },
@@ -1050,7 +1114,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.EnvironmentVariables.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.EnvironmentVariables.dll"
           }
         }
       },
@@ -1065,7 +1130,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.FileExtensions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.FileExtensions.dll"
           }
         }
       },
@@ -1079,7 +1145,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.Json.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.Json.dll"
           }
         }
       },
@@ -1093,7 +1160,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Configuration.UserSecrets.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Configuration.UserSecrets.dll"
           }
         }
       },
@@ -1104,7 +1172,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.DependencyInjection.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.DependencyInjection.dll"
           }
         }
       },
@@ -1112,7 +1181,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.DependencyInjection.Abstractions.dll"
           }
         }
       },
@@ -1125,7 +1195,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Diagnostics.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Diagnostics.dll"
           }
         }
       },
@@ -1137,7 +1208,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Diagnostics.Abstractions.dll"
           }
         }
       },
@@ -1148,7 +1220,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.FileProviders.Abstractions.dll"
           }
         }
       },
@@ -1161,7 +1234,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.FileProviders.Physical.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.FileProviders.Physical.dll"
           }
         }
       },
@@ -1169,7 +1243,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.FileSystemGlobbing.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.FileSystemGlobbing.dll"
           }
         }
       },
@@ -1201,7 +1276,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Hosting.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Hosting.dll"
           }
         }
       },
@@ -1216,7 +1292,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Hosting.Abstractions.dll"
           }
         }
       },
@@ -1229,7 +1306,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.dll"
           }
         }
       },
@@ -1240,7 +1318,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.Abstractions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.Abstractions.dll"
           }
         }
       },
@@ -1258,7 +1337,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.Configuration.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.Configuration.dll"
           }
         }
       },
@@ -1273,7 +1353,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.Console.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.Console.dll"
           }
         }
       },
@@ -1286,7 +1367,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.Debug.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.Debug.dll"
           }
         }
       },
@@ -1300,7 +1382,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.EventLog.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.EventLog.dll"
           }
         }
       },
@@ -1315,7 +1398,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Logging.EventSource.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Logging.EventSource.dll"
           }
         }
       },
@@ -1323,7 +1407,8 @@
         "runtime": {
           "lib/net8.0/Microsoft.Extensions.ObjectPool.dll": {
             "assemblyVersion": "8.0.0.0",
-            "fileVersion": "8.0.1024.46804"
+            "fileVersion": "8.0.1024.46804",
+            "localPath": "Microsoft.Extensions.ObjectPool.dll"
           }
         }
       },
@@ -1335,7 +1420,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Options.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Options.dll"
           }
         }
       },
@@ -1350,7 +1436,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Options.ConfigurationExtensions.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Options.ConfigurationExtensions.dll"
           }
         }
       },
@@ -1358,7 +1445,8 @@
         "runtime": {
           "lib/net10.0/Microsoft.Extensions.Primitives.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.25.52411"
+            "fileVersion": "10.0.25.52411",
+            "localPath": "Microsoft.Extensions.Primitives.dll"
           }
         }
       },
@@ -1372,95 +1460,124 @@
         "runtime": {
           "lib/net8.0/Microsoft.TestPlatform.CoreUtilities.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.TestPlatform.CoreUtilities.dll"
           },
           "lib/net8.0/Microsoft.TestPlatform.PlatformAbstractions.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.TestPlatform.PlatformAbstractions.dll"
           },
           "lib/net8.0/Microsoft.VisualStudio.TestPlatform.ObjectModel.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.VisualStudio.TestPlatform.ObjectModel.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/cs/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/de/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/de/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/es/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/es/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/fr/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/fr/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/it/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/it/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/ja/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/ja/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/ko/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/ko/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/pl/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/pl/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/pt-BR/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/pt-BR/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/ru/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/ru/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/tr/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/tr/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/zh-Hans/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/zh-Hans/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           },
           "lib/net8.0/zh-Hant/Microsoft.TestPlatform.CoreUtilities.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/Microsoft.TestPlatform.CoreUtilities.resources.dll"
           },
           "lib/net8.0/zh-Hant/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/Microsoft.VisualStudio.TestPlatform.ObjectModel.resources.dll"
           }
         }
       },
@@ -1472,142 +1589,186 @@
         "runtime": {
           "lib/net8.0/Microsoft.TestPlatform.CommunicationUtilities.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.TestPlatform.CommunicationUtilities.dll"
           },
           "lib/net8.0/Microsoft.TestPlatform.CrossPlatEngine.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.TestPlatform.CrossPlatEngine.dll"
           },
           "lib/net8.0/Microsoft.TestPlatform.Utilities.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.TestPlatform.Utilities.dll"
           },
           "lib/net8.0/Microsoft.VisualStudio.TestPlatform.Common.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "Microsoft.VisualStudio.TestPlatform.Common.dll"
           },
           "lib/net8.0/testhost.dll": {
             "assemblyVersion": "15.0.0.0",
-            "fileVersion": "17.1400.125.30202"
+            "fileVersion": "17.1400.125.30202",
+            "localPath": "testhost.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/cs/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/cs/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/de/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/de/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/de/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/es/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/es/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/es/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/fr/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/fr/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/fr/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/it/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/it/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/it/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/ja/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/ja/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/ja/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/ko/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/ko/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/ko/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/pl/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/pl/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/pl/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/pt-BR/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/pt-BR/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/pt-BR/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/ru/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/ru/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/ru/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/tr/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/tr/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/tr/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/zh-Hans/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/zh-Hans/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/zh-Hans/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           },
           "lib/net8.0/zh-Hant/Microsoft.TestPlatform.CommunicationUtilities.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/Microsoft.TestPlatform.CommunicationUtilities.resources.dll"
           },
           "lib/net8.0/zh-Hant/Microsoft.TestPlatform.CrossPlatEngine.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/Microsoft.TestPlatform.CrossPlatEngine.resources.dll"
           },
           "lib/net8.0/zh-Hant/Microsoft.VisualStudio.TestPlatform.Common.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/Microsoft.VisualStudio.TestPlatform.Common.resources.dll"
           }
         }
       },
@@ -1615,7 +1776,8 @@
         "runtime": {
           "lib/net6.0/Newtonsoft.Json.dll": {
             "assemblyVersion": "13.0.0.0",
-            "fileVersion": "13.0.3.27908"
+            "fileVersion": "13.0.3.27908",
+            "localPath": "Newtonsoft.Json.dll"
           }
         }
       },
@@ -1626,7 +1788,8 @@
         "runtime": {
           "lib/net8.0/Npgsql.dll": {
             "assemblyVersion": "9.0.3.0",
-            "fileVersion": "9.0.3.0"
+            "fileVersion": "9.0.3.0",
+            "localPath": "Npgsql.dll"
           }
         }
       },
@@ -1642,7 +1805,8 @@
           "runtimes/win-arm64/native/sni.dll": {
             "rid": "win-arm64",
             "assetType": "native",
-            "fileVersion": "4.6.25512.1"
+            "fileVersion": "4.6.25512.1",
+            "localPath": "runtimes/win-arm64/native/sni.dll"
           }
         }
       },
@@ -1651,7 +1815,8 @@
           "runtimes/win-x64/native/sni.dll": {
             "rid": "win-x64",
             "assetType": "native",
-            "fileVersion": "4.6.25512.1"
+            "fileVersion": "4.6.25512.1",
+            "localPath": "runtimes/win-x64/native/sni.dll"
           }
         }
       },
@@ -1660,7 +1825,8 @@
           "runtimes/win-x86/native/sni.dll": {
             "rid": "win-x86",
             "assetType": "native",
-            "fileVersion": "4.6.25512.1"
+            "fileVersion": "4.6.25512.1",
+            "localPath": "runtimes/win-x86/native/sni.dll"
           }
         }
       },
@@ -1668,7 +1834,8 @@
         "runtime": {
           "lib/net8.0/System.Data.OleDb.dll": {
             "assemblyVersion": "8.0.0.1",
-            "fileVersion": "8.0.1024.46610"
+            "fileVersion": "8.0.1024.46610",
+            "localPath": "System.Data.OleDb.dll"
           }
         },
         "runtimeTargets": {
@@ -1676,7 +1843,8 @@
             "rid": "win",
             "assetType": "runtime",
             "assemblyVersion": "8.0.0.1",
-            "fileVersion": "8.0.1024.46610"
+            "fileVersion": "8.0.1024.46610",
+            "localPath": "runtimes/win/lib/net8.0/System.Data.OleDb.dll"
           }
         }
       },
@@ -1687,7 +1855,8 @@
         "runtime": {
           "lib/netcoreapp2.1/System.Data.SqlClient.dll": {
             "assemblyVersion": "4.6.1.6",
-            "fileVersion": "4.700.23.52603"
+            "fileVersion": "4.700.23.52603",
+            "localPath": "System.Data.SqlClient.dll"
           }
         },
         "runtimeTargets": {
@@ -1695,40 +1864,15 @@
             "rid": "unix",
             "assetType": "runtime",
             "assemblyVersion": "4.6.1.6",
-            "fileVersion": "4.700.23.52603"
+            "fileVersion": "4.700.23.52603",
+            "localPath": "runtimes/unix/lib/netcoreapp2.1/System.Data.SqlClient.dll"
           },
           "runtimes/win/lib/netcoreapp2.1/System.Data.SqlClient.dll": {
             "rid": "win",
             "assetType": "runtime",
             "assemblyVersion": "4.6.1.6",
-            "fileVersion": "4.700.23.52603"
-          }
-        }
-      },
-      "System.Security.Cryptography.Pkcs/10.0.14": {
-        "runtime": {
-          "lib/net10.0/System.Security.Cryptography.Pkcs.dll": {
-            "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1426.52326"
-          }
-        },
-        "runtimeTargets": {
-          "runtimes/win/lib/net10.0/System.Security.Cryptography.Pkcs.dll": {
-            "rid": "win",
-            "assetType": "runtime",
-            "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1426.52326"
-          }
-        }
-      },
-      "System.Security.Cryptography.Xml/10.0.14": {
-        "dependencies": {
-          "System.Security.Cryptography.Pkcs": "10.0.14"
-        },
-        "runtime": {
-          "lib/net10.0/System.Security.Cryptography.Xml.dll": {
-            "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.1426.52326"
+            "fileVersion": "4.700.23.52603",
+            "localPath": "runtimes/win/lib/netcoreapp2.1/System.Data.SqlClient.dll"
           }
         }
       },
@@ -1739,48 +1883,62 @@
         "runtime": {
           "lib/net8.0/System.ServiceModel.Http.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.Http.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/System.ServiceModel.Http.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/de/System.ServiceModel.Http.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/es/System.ServiceModel.Http.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/fr/System.ServiceModel.Http.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/it/System.ServiceModel.Http.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/ja/System.ServiceModel.Http.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/ko/System.ServiceModel.Http.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/pl/System.ServiceModel.Http.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/pt-BR/System.ServiceModel.Http.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/ru/System.ServiceModel.Http.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/tr/System.ServiceModel.Http.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/zh-Hans/System.ServiceModel.Http.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/System.ServiceModel.Http.resources.dll"
           },
           "lib/net8.0/zh-Hant/System.ServiceModel.Http.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/System.ServiceModel.Http.resources.dll"
           }
         }
       },
@@ -1791,48 +1949,62 @@
         "runtime": {
           "lib/net8.0/System.ServiceModel.NetFramingBase.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.NetFramingBase.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/de/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/es/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/fr/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/it/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/ja/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/ko/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/pl/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/pt-BR/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/ru/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/tr/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/zh-Hans/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/System.ServiceModel.NetFramingBase.resources.dll"
           },
           "lib/net8.0/zh-Hant/System.ServiceModel.NetFramingBase.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/System.ServiceModel.NetFramingBase.resources.dll"
           }
         }
       },
@@ -1844,113 +2016,143 @@
         "runtime": {
           "lib/net8.0/System.ServiceModel.NetTcp.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.NetTcp.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/de/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/es/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/fr/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/it/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/ja/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/ko/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/pl/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/pt-BR/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/ru/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/tr/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/zh-Hans/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/System.ServiceModel.NetTcp.resources.dll"
           },
           "lib/net8.0/zh-Hant/System.ServiceModel.NetTcp.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/System.ServiceModel.NetTcp.resources.dll"
           }
         }
       },
       "System.ServiceModel.Primitives/8.1.2": {
         "dependencies": {
-          "Microsoft.Extensions.ObjectPool": "8.0.10",
-          "System.Security.Cryptography.Xml": "10.0.14"
+          "Microsoft.Extensions.ObjectPool": "8.0.10"
         },
         "runtime": {
           "lib/net8.0/System.ServiceModel.Duplex.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.Duplex.dll"
           },
           "lib/net8.0/System.ServiceModel.Primitives.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.Primitives.dll"
           },
           "lib/net8.0/System.ServiceModel.Security.dll": {
             "assemblyVersion": "8.1.2.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.Security.dll"
           },
           "lib/net8.0/System.ServiceModel.dll": {
             "assemblyVersion": "4.0.0.0",
-            "fileVersion": "8.100.225.15402"
+            "fileVersion": "8.100.225.15402",
+            "localPath": "System.ServiceModel.dll"
           }
         },
         "resources": {
           "lib/net8.0/cs/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "cs"
+            "locale": "cs",
+            "localPath": "cs/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/de/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "de"
+            "locale": "de",
+            "localPath": "de/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/es/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "es"
+            "locale": "es",
+            "localPath": "es/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/fr/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "fr"
+            "locale": "fr",
+            "localPath": "fr/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/it/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "it"
+            "locale": "it",
+            "localPath": "it/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/ja/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "ja"
+            "locale": "ja",
+            "localPath": "ja/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/ko/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "ko"
+            "locale": "ko",
+            "localPath": "ko/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/pl/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "pl"
+            "locale": "pl",
+            "localPath": "pl/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/pt-BR/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "pt-BR"
+            "locale": "pt-BR",
+            "localPath": "pt-BR/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/ru/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "ru"
+            "locale": "ru",
+            "localPath": "ru/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/tr/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "tr"
+            "locale": "tr",
+            "localPath": "tr/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/zh-Hans/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "zh-Hans"
+            "locale": "zh-Hans",
+            "localPath": "zh-Hans/System.ServiceModel.Primitives.resources.dll"
           },
           "lib/net8.0/zh-Hant/System.ServiceModel.Primitives.resources.dll": {
-            "locale": "zh-Hant"
+            "locale": "zh-Hant",
+            "localPath": "zh-Hant/System.ServiceModel.Primitives.resources.dll"
           }
         }
       },
@@ -1964,7 +2166,8 @@
         "runtime": {
           "lib/netstandard2.0/xunit.abstractions.dll": {
             "assemblyVersion": "2.0.0.0",
-            "fileVersion": "2.0.0.0"
+            "fileVersion": "2.0.0.0",
+            "localPath": "xunit.abstractions.dll"
           }
         }
       },
@@ -1972,7 +2175,8 @@
         "runtime": {
           "lib/net6.0/xunit.assert.dll": {
             "assemblyVersion": "2.9.3.0",
-            "fileVersion": "2.9.3.0"
+            "fileVersion": "2.9.3.0",
+            "localPath": "xunit.assert.dll"
           }
         }
       },
@@ -1989,7 +2193,8 @@
         "runtime": {
           "lib/netstandard1.1/xunit.core.dll": {
             "assemblyVersion": "2.9.3.0",
-            "fileVersion": "2.9.3.0"
+            "fileVersion": "2.9.3.0",
+            "localPath": "xunit.core.dll"
           }
         }
       },
@@ -2000,7 +2205,8 @@
         "runtime": {
           "lib/netstandard1.1/xunit.execution.dotnet.dll": {
             "assemblyVersion": "2.9.3.0",
-            "fileVersion": "2.9.3.0"
+            "fileVersion": "2.9.3.0",
+            "localPath": "xunit.execution.dotnet.dll"
           }
         }
       },
@@ -2733,20 +2939,6 @@
       "sha512": "sha512-2Ij/LCaTQRyAi5lAv7UUTV9R2FobC8xN9mE0fXBZohum/xLl8IZVmE98Rq5ugQHjCgTBRKqpXRb4ORulRdA6Ig==",
       "path": "system.data.sqlclient/4.8.6",
       "hashPath": "system.data.sqlclient.4.8.6.nupkg.sha512"
-    },
-    "System.Security.Cryptography.Pkcs/10.0.14": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-Wz+IgL2xpg8KJ4i2VWj6uz1PmZNu4Q0Ljlwd73P9Vze5NcOBtctLii3itV0PB2MpOqwqDEGfB6RCdv94A4E5yQ==",
-      "path": "system.security.cryptography.pkcs/10.0.14",
-      "hashPath": "system.security.cryptography.pkcs.10.0.14.nupkg.sha512"
-    },
-    "System.Security.Cryptography.Xml/10.0.14": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-qpDILpfJvj65+Pvpf5drWq2+mRNSrPffJsRYVQjBmEky+V34W+w2LXDZShq0miitf5qAPKuMAQ3CUaifaS2rrw==",
-      "path": "system.security.cryptography.xml/10.0.14",
-      "hashPath": "system.security.cryptography.xml.10.0.14.nupkg.sha512"
     },
     "System.ServiceModel.Http/8.1.2": {
       "type": "package",

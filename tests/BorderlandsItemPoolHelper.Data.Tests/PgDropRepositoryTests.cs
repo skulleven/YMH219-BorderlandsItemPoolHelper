@@ -128,15 +128,17 @@ public sealed class PgDropRepositoryTests
         var dir = PgTestDatabase.LocateDatabaseDir();
         var scripts = SqlMigrator.DiscoverScripts(dir).ToList();
 
-        Assert.Equal(32, scripts.Count);
+        Assert.Equal(50, scripts.Count);
         Assert.Contains(scripts, s => s.RelativeName.Contains("001_schema.sql", StringComparison.Ordinal));
         Assert.Contains(scripts, s => s.RelativeName.Contains("002_functions.sql", StringComparison.Ordinal));
         Assert.Contains(scripts, s => s.RelativeName.Contains("010_items.sql", StringComparison.Ordinal));
         Assert.Contains(scripts, s => s.RelativeName.Contains("011_items_dlc.sql", StringComparison.Ordinal));
+        Assert.Contains(scripts, s => s.RelativeName.Contains("012_items_extended.sql", StringComparison.Ordinal));
         Assert.Contains(scripts, s => s.RelativeName.Contains("020_locations.sql", StringComparison.Ordinal));
         Assert.Contains(scripts, s => s.RelativeName.Contains("021_locations_dlc.sql", StringComparison.Ordinal));
-        Assert.Equal(21, scripts.Count(s => s.RelativeName.Contains("pools/1", StringComparison.Ordinal)));
-        Assert.Equal(5, scripts.Count(s => s.RelativeName.Contains("pools/2", StringComparison.Ordinal)));
+        Assert.Contains(scripts, s => s.RelativeName.Contains("022_locations_extended.sql", StringComparison.Ordinal));
+        Assert.Equal(31, scripts.Count(s => s.RelativeName.Contains("pools/1", StringComparison.Ordinal)));
+        Assert.Equal(11, scripts.Count(s => s.RelativeName.Contains("pools/2", StringComparison.Ordinal)));
     }
 
     [Fact]
