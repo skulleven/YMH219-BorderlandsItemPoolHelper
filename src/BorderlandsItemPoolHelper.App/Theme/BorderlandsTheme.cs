@@ -1,0 +1,218 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using BorderlandsItemPoolHelper.Core;
+using DevExpress.LookAndFeel;
+using DevExpress.Utils;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+
+namespace BorderlandsItemPoolHelper.App.Theme;
+
+public static class BorderlandsTheme
+{
+    public static readonly Color EchoCyan = Color.FromArgb(0x38, 0x87, 0xA4);
+    public static readonly Color EchoTeal = Color.FromArgb(0x35, 0x65, 0x7E);
+    public static readonly Color EchoDeep = Color.FromArgb(0x18, 0x32, 0x42);
+    public static readonly Color EchoDarker = Color.FromArgb(0x12, 0x26, 0x33);
+    public static readonly Color EchoRowAlt = Color.FromArgb(0x1E, 0x3D, 0x50);
+    public static readonly Color EchoDivider = Color.FromArgb(0x2B, 0x5A, 0x73);
+    public static readonly Color EchoBorderDark = Color.FromArgb(0x0B, 0x16, 0x1E);
+    public static readonly Color EchoBevelLight = Color.FromArgb(0x63, 0xC5, 0xE8);
+    public static readonly Color AccentYellow = Color.FromArgb(0xFF, 0xCC, 0x00);
+    public static readonly Color AccentGold = Color.FromArgb(0xD4, 0xBC, 0x19);
+    public static readonly Color TextPrimary = Color.FromArgb(0xF0, 0xF7, 0xFA);
+    public static readonly Color TextMuted = Color.FromArgb(0xA9, 0xD1, 0xE2);
+    public static readonly Color TextOnYellow = Color.FromArgb(0x10, 0x18, 0x20);
+
+    public static Color GetRarityColor(Rarity rarity)
+    {
+        return rarity switch
+        {
+            Rarity.Common => Color.FromArgb(0xE8, 0xEE, 0xF2),
+            Rarity.Uncommon => Color.FromArgb(0x3E, 0xE0, 0x48),
+            Rarity.Rare => Color.FromArgb(0x3B, 0xA4, 0xFF),
+            Rarity.Epic => Color.FromArgb(0xC4, 0x5B, 0xFF),
+            Rarity.ETech => Color.FromArgb(0xFF, 0x4F, 0xA3),
+            Rarity.Unique => Color.FromArgb(0x5C, 0xD6, 0xFF),
+            Rarity.Legendary => Color.FromArgb(0xFF, 0xA6, 0x00),
+            Rarity.Seraph => Color.FromArgb(0xFF, 0x70, 0xB8),
+            Rarity.Pearlescent => Color.FromArgb(0x38, 0xF2, 0xFF),
+            Rarity.Effervescent => AccentYellow,
+            _ => throw new ArgumentOutOfRangeException(nameof(rarity), rarity, "Unknown rarity."),
+        };
+    }
+
+    public static Font CreateDisplayFont(float size, FontStyle style = FontStyle.Bold) =>
+        new Font("Bahnschrift Condensed", size, style);
+
+    public static Font CreateBodyFont(float size, FontStyle style = FontStyle.Regular) =>
+        new Font("Segoe UI", size, style);
+
+    public static GraphicsPath CreateChamferedPath(Rectangle bounds, int chamfer)
+    {
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bounds), bounds, "Bounds must have positive width and height.");
+        }
+
+        if (chamfer < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(chamfer), chamfer, "Chamfer must be non-negative.");
+        }
+
+        int c = Math.Min(chamfer, Math.Min(bounds.Width / 2, bounds.Height / 2));
+        var path = new GraphicsPath();
+
+        int left = bounds.Left;
+        int top = bounds.Top;
+        int right = bounds.Right;
+        int bottom = bounds.Bottom;
+
+        path.AddPolygon(
+        [
+            new Point(left + c, top),
+            new Point(right - c, top),
+            new Point(right, top + c),
+            new Point(right, bottom - c),
+            new Point(right - c, bottom),
+            new Point(left + c, bottom),
+            new Point(left, bottom - c),
+            new Point(left, top + c),
+        ]);
+
+        path.CloseFigure();
+        return path;
+    }
+
+    public static void ApplyButtonStyle(SimpleButton button, bool highlighted = true)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+
+        button.LookAndFeel.UseDefaultLookAndFeel = false;
+        button.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        button.ButtonStyle = BorderStyles.Simple;
+
+        button.Appearance.BackColor = highlighted ? AccentYellow : AccentGold;
+        button.Appearance.ForeColor = TextOnYellow;
+        button.Appearance.BorderColor = EchoBorderDark;
+        button.Appearance.Font = CreateDisplayFont(11.5F, FontStyle.Bold);
+        button.Appearance.Options.UseBackColor = true;
+        button.Appearance.Options.UseForeColor = true;
+        button.Appearance.Options.UseBorderColor = true;
+        button.Appearance.Options.UseFont = true;
+
+        button.AppearanceHovered.BackColor = AccentYellow;
+        button.AppearanceHovered.ForeColor = TextOnYellow;
+        button.AppearanceHovered.BorderColor = EchoBevelLight;
+        button.AppearanceHovered.Options.UseBackColor = true;
+        button.AppearanceHovered.Options.UseForeColor = true;
+        button.AppearanceHovered.Options.UseBorderColor = true;
+
+        button.AppearancePressed.BackColor = AccentGold;
+        button.AppearancePressed.ForeColor = TextOnYellow;
+        button.AppearancePressed.Options.UseBackColor = true;
+        button.AppearancePressed.Options.UseForeColor = true;
+    }
+
+    public static void ApplyCheckButtonStyle(CheckButton button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+
+        ApplyButtonStyle(button, highlighted: button.Checked);
+        button.Appearance.BackColor = button.Checked ? AccentYellow : AccentGold;
+    }
+
+    public static void ApplyTextEditStyle(TextEdit edit, string placeholder)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        edit.LookAndFeel.UseDefaultLookAndFeel = false;
+        edit.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        edit.BorderStyle = BorderStyles.Simple;
+
+        edit.Properties.Appearance.BackColor = EchoDarker;
+        edit.Properties.Appearance.ForeColor = TextPrimary;
+        edit.Properties.Appearance.BorderColor = EchoBevelLight;
+        edit.Properties.Appearance.Font = CreateBodyFont(10F, FontStyle.Regular);
+        edit.Properties.Appearance.Options.UseBackColor = true;
+        edit.Properties.Appearance.Options.UseForeColor = true;
+        edit.Properties.Appearance.Options.UseBorderColor = true;
+        edit.Properties.Appearance.Options.UseFont = true;
+
+        edit.Properties.AppearanceFocused.BorderColor = AccentYellow;
+        edit.Properties.AppearanceFocused.Options.UseBorderColor = true;
+
+        edit.Properties.NullValuePrompt = placeholder;
+        edit.Properties.NullValuePromptShowForEmptyValue = true;
+    }
+
+    public static void ApplyGridStyle(GridControl grid, GridView view, bool compact)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(view);
+
+        grid.LookAndFeel.UseDefaultLookAndFeel = false;
+        grid.LookAndFeel.Style = LookAndFeelStyle.Flat;
+
+        view.BorderStyle = BorderStyles.NoBorder;
+        view.OptionsView.ShowGroupPanel = false;
+        view.OptionsView.ShowIndicator = false;
+        view.OptionsView.ShowVerticalLines = DefaultBoolean.False;
+        view.OptionsView.ShowHorizontalLines = DefaultBoolean.True;
+        view.OptionsView.EnableAppearanceEvenRow = true;
+        view.OptionsView.EnableAppearanceOddRow = true;
+        view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        view.RowHeight = compact ? 24 : 32;
+        view.ColumnPanelRowHeight = compact ? 26 : 34;
+
+        float rowFontSize = compact ? 8.75F : 9.5F;
+
+        view.Appearance.Empty.BackColor = EchoDeep;
+        view.Appearance.Empty.Options.UseBackColor = true;
+
+        view.Appearance.HorzLine.BackColor = EchoDivider;
+        view.Appearance.HorzLine.Options.UseBackColor = true;
+
+        view.Appearance.Row.BackColor = EchoDeep;
+        view.Appearance.Row.ForeColor = TextPrimary;
+        view.Appearance.Row.Font = CreateBodyFont(rowFontSize);
+        view.Appearance.Row.Options.UseBackColor = true;
+        view.Appearance.Row.Options.UseForeColor = true;
+        view.Appearance.Row.Options.UseFont = true;
+
+        view.Appearance.EvenRow.BackColor = EchoDeep;
+        view.Appearance.EvenRow.ForeColor = TextPrimary;
+        view.Appearance.EvenRow.Options.UseBackColor = true;
+        view.Appearance.EvenRow.Options.UseForeColor = true;
+
+        view.Appearance.OddRow.BackColor = EchoRowAlt;
+        view.Appearance.OddRow.ForeColor = TextPrimary;
+        view.Appearance.OddRow.Options.UseBackColor = true;
+        view.Appearance.OddRow.Options.UseForeColor = true;
+
+        view.Appearance.FocusedRow.BackColor = AccentYellow;
+        view.Appearance.FocusedRow.ForeColor = TextOnYellow;
+        view.Appearance.FocusedRow.Font = CreateBodyFont(rowFontSize, FontStyle.Bold);
+        view.Appearance.FocusedRow.Options.UseBackColor = true;
+        view.Appearance.FocusedRow.Options.UseForeColor = true;
+        view.Appearance.FocusedRow.Options.UseFont = true;
+
+        view.Appearance.HideSelectionRow.BackColor = EchoTeal;
+        view.Appearance.HideSelectionRow.ForeColor = TextPrimary;
+        view.Appearance.HideSelectionRow.Options.UseBackColor = true;
+        view.Appearance.HideSelectionRow.Options.UseForeColor = true;
+
+        view.Appearance.HeaderPanel.BackColor = EchoTeal;
+        view.Appearance.HeaderPanel.ForeColor = TextPrimary;
+        view.Appearance.HeaderPanel.BorderColor = EchoBorderDark;
+        view.Appearance.HeaderPanel.Font = CreateDisplayFont(compact ? 9.5F : 11F, FontStyle.Bold);
+        view.Appearance.HeaderPanel.Options.UseBackColor = true;
+        view.Appearance.HeaderPanel.Options.UseForeColor = true;
+        view.Appearance.HeaderPanel.Options.UseBorderColor = true;
+        view.Appearance.HeaderPanel.Options.UseFont = true;
+    }
+}
+

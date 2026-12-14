@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using BorderlandsItemPoolHelper.App.Overlay;
+using BorderlandsItemPoolHelper.App.Theme;
 using BorderlandsItemPoolHelper.Core;
-using DevExpress.XtraBars;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Views.Base;
+using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.Logging;
 
 namespace BorderlandsItemPoolHelper.App.Main;
@@ -31,14 +34,13 @@ public sealed class MainGridRow
 }
 
 #pragma warning disable CA1848
-public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
+public partial class MainForm : XtraForm
 {
     private readonly IDropRepository _repository;
     private readonly ILocationProvider _locationProvider;
     private readonly OverlayForm _overlayForm;
     private readonly OverlayViewModel _overlayViewModel;
     private readonly ILogger<MainForm> _logger;
-    private bool _tipShown;
 
     public MainForm(
         IDropRepository repository,
@@ -63,32 +65,24 @@ public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
 
         _locationProvider.StatusChanged += OnLocationStatusChanged;
         _locationProvider.LocationChanged += OnLocationChanged;
-        _btnLegendaryOnly.Down = true;
         Load += OnFormLoad;
     }
 
     private void OnFormLoad(object? sender, EventArgs e)
     {
-        if (!_tipShown)
-        {
-            _tipShown = true;
-            _statusTipItem.Caption =
-                "Tip: Run Borderlands 2 in Windowed or Borderless Windowed mode so the overlay stays visible (Ctrl+Shift+O toggle, Ctrl+Shift+L lock).";
-        }
-
-        UpdateHookStatusCaption(_locationProvider.Status, _overlayViewModel.CurrentMapCode);
+        UpdateHookStatusDisplay(_locationProvider.Status, _overlayViewModel.CurrentMapCode);
         _ = ReloadGridSafeAsync();
     }
 
     private void OnLocationStatusChanged(object? sender, GameHookStatus status)
     {
-        RunOnUiThread(() => UpdateHookStatusCaption(status, _overlayViewModel.CurrentMapCode));
+        RunOnUiThread(() => UpdateHookStatusDisplay(status, _overlayViewModel.CurrentMapCode));
     }
 
     private void OnLocationChanged(object? sender, GameLocation location)
     {
         ArgumentNullException.ThrowIfNull(location);
-        RunOnUiThread(() => UpdateHookStatusCaption(_locationProvider.Status, location.MapCode));
+        RunOnUiThread(() => UpdateHookStatusDisplay(_locationProvider.Status, location.MapCode));
     }
 
     private void RunOnUiThread(Action action)
@@ -113,34 +107,81 @@ public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
         action();
     }
 
-    private void UpdateHookStatusCaption(GameHookStatus status, string? mapCode)
+    private void UpdateHookStatusDisplay(GameHookStatus status, string? mapCode)
     {
-        _statusHookItem.Caption = string.IsNullOrWhiteSpace(mapCode)
-            ? $"Hook: {status}"
-            : $"Hook: {status} | Map: {mapCode}";
+        _lblHookStatus.Text = $"HOOK: {status.ToString().ToUpperInvariant()}";
+        _lblMapStatus.Text = string.IsNullOrWhiteSpace(mapCode)
+            ? "MAP: MAIN MENU"
+            : $"MAP: {mapCode.ToUpperInvariant()}";
     }
 
-    private void OnToggleOverlayItemClick(object? sender, ItemClickEventArgs e)
+    private void OnToggleOverlayClick(object? sender, EventArgs e)
     {
-        _overlayForm.Visible = !_overlayForm.Visible;
+        if (!_overlayForm.IsDisposed)
+        {
+            _overlayForm.Visible = !_overlayForm.Visible;
+        }
     }
 
-    private void OnToggleLockItemClick(object? sender, ItemClickEventArgs e)
+    private void OnToggleLockClick(object? sender, EventArgs e)
     {
+        if (_overlayForm.IsDisposed)
+        {
+            return;
+        }
+
         _overlayForm.SetClickThrough(!_overlayForm.IsClickThrough);
+        _btnToggleLock.Text = _overlayForm.IsClickThrough
+            ? "UNLOCK OVERLAY [L]"
+            : "LOCK OVERLAY [L]";
     }
 
-    private void OnLegendaryOnlyItemClick(object? sender, ItemClickEventArgs e)
+    private void OnLegendaryOnlyChanged(object? sender, EventArgs e)
+    {
+        BorderlandsTheme.ApplyCheckButtonStyle(_btnLegendaryOnly);
+        _ = ReloadGridSafeAsync();
+    }
+
+    private void OnRefreshClick(object? sender, EventArgs e)
     {
         _ = ReloadGridSafeAsync();
     }
 
-    private void OnRefreshItemClick(object? sender, ItemClickEventArgs e)
+    private void OnSearchTextChanged(object? sender, EventArgs e)
     {
         _ = ReloadGridSafeAsync();
     }
 
-    private void OnGridCellValueChanged(object? sender, DevExpress.XtraGrid.Views.Base.CellValueChangedEventArgs e)
+    private void OnClearSearchClick(object? sender, EventArgs e)
+    {
+        _txtSearch.Text = string.Empty;
+    }
+
+    private void OnGridViewRowCellStyle(object sender, RowCellStyleEventArgs e)
+    {
+        if (e.RowHandle < 0 || e.RowHandle == _gridView.FocusedRowHandle)
+        {
+            return;
+        }
+
+        if (_gridView.GetRow(e.RowHandle) is not MainGridRow row)
+        {
+            return;
+        }
+
+        if (e.Column.FieldName is nameof(MainGridRow.ItemName) or nameof(MainGridRow.Rarity))
+        {
+            e.Appearance.ForeColor = BorderlandsTheme.GetRarityColor(row.Rarity);
+            e.Appearance.Options.UseForeColor = true;
+        }
+
+        if (row.IsHuntTarget)
+        {
+            e.Appearance.FontStyleDelta = FontStyle.Bold;
+        }
+    }
+
+    private void OnGridCellValueChanged(object? sender, CellValueChangedEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
         if (e.Column is null || e.Column.FieldName != nameof(MainGridRow.IsHuntTarget))
@@ -163,14 +204,16 @@ public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to reload loot pool grid.");
-            _statusTipItem.Caption = "Error reloading loot pool: " + ex.Message;
+            _lblDropCount.Text = "LOAD ERROR";
         }
     }
 
     private async Task ReloadGridAsync()
     {
-        var rarity = _btnLegendaryOnly.Down ? Rarity.Legendary : Rarity.Common;
-        var rows = await _repository.SearchAsync(null, rarity, CancellationToken.None).ConfigureAwait(true);
+        string? query = string.IsNullOrWhiteSpace(_txtSearch.Text) ? null : _txtSearch.Text.Trim();
+        Rarity rarity = _btnLegendaryOnly.Checked ? Rarity.Legendary : Rarity.Common;
+
+        var rows = await _repository.SearchAsync(query, rarity, CancellationToken.None).ConfigureAwait(true);
         var huntDrops = await _repository.GetActiveHuntDropsAsync(CancellationToken.None).ConfigureAwait(true);
         var huntIds = new HashSet<int>(huntDrops.Select(d => d.ItemId));
 
@@ -180,7 +223,7 @@ public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
 
         _gridControl.DataSource = display;
         _gridView.RefreshData();
-        _statusTipItem.Caption = $"Loaded {display.Count} drops ({rarity}+).";
+        _lblDropCount.Text = $"{display.Count} DROPS ({rarity.ToString().ToUpperInvariant()}+)";
     }
 
     private static MainGridRow MapRow(DropEntry entry, bool isHuntTarget)
@@ -221,9 +264,8 @@ public partial class MainForm : DevExpress.XtraBars.Ribbon.RibbonForm
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to update hunt target for item {ItemId}.", itemId);
-            _statusTipItem.Caption = "Error updating hunt target: " + ex.Message;
+            _lblDropCount.Text = "HUNT SAVE ERROR";
         }
     }
 }
 #pragma warning restore CA1848
-

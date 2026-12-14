@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using BorderlandsItemPoolHelper.App.Theme;
 using BorderlandsItemPoolHelper.Core;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
@@ -19,6 +20,8 @@ public partial class OverlayForm : XtraForm
     private const int WsExToolWindow = 0x00000080;
     private const int WsExTransparent = 0x00000020;
     private const int WmHotkey = 0x0312;
+    private const int WmNclButtonDown = 0x00A1;
+    private const int HtCaption = 0x0002;
     private const uint ModControl = 0x0002;
     private const uint ModShift = 0x0004;
     private const int HotkeyToggleVisibleId = 1;
@@ -39,6 +42,13 @@ public partial class OverlayForm : XtraForm
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool UnregisterHotKey(nint hWnd, int id);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ReleaseCapture();
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial nint SendMessageW(nint hWnd, int msg, nint wParam, nint lParam);
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsClickThrough { get; private set; } = true;
@@ -83,6 +93,10 @@ public partial class OverlayForm : XtraForm
     {
         IsClickThrough = enabled;
         UpdateStyles();
+        _lblLockBadge.Text = enabled ? "LOCK" : "DRAG";
+        _lblLockBadge.Appearance.BackColor = enabled
+            ? BorderlandsTheme.AccentGold
+            : BorderlandsTheme.AccentYellow;
         _headerLabel.Text = BuildHeaderText();
     }
 
@@ -92,75 +106,70 @@ public partial class OverlayForm : XtraForm
         TopMost = true;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        Opacity = 0.85;
-        Size = new Size(640, 260);
+        Opacity = 0.90;
+        Size = new Size(680, 290);
         Location = new Point(32, 32);
+        BackColor = BorderlandsTheme.EchoDarker;
     }
 
     private string BuildHeaderText()
     {
-        string suffix = IsClickThrough
-            ? "[Click-Through] "
-            : "[Draggable — Ctrl+Shift+L to lock] ";
-        return suffix + _viewModel.HeaderText;
+        string mode = IsClickThrough ? "[LOCKED]" : "[DRAG — CTRL+SHIFT+L TO LOCK]";
+        return $"{mode}  {_viewModel.HeaderText}".ToUpperInvariant();
     }
 
-    private void OnViewModelStateChanged(object? sender, EventArgs e)
+    private void OnDragSurfaceMouseDown(object? sender, MouseEventArgs e)
     {
-        if (IsDisposed)
+        if (e.Button != MouseButtons.Left || IsClickThrough)
+        {
+            return;
+        }
+
+        ReleaseCapture();
+        _ = SendMessageW(Handle, WmNclButtonDown, HtCaption, 0);
+    }
+
+    private void RunOnUiThread(Action action)
+    {
+        if (IsDisposed || Disposing)
         {
             return;
         }
 
         if (InvokeRequired)
         {
-            BeginInvoke(new Action(BindState));
+            if (IsHandleCreated)
+            {
+                BeginInvoke(action);
+            }
+
+            return;
         }
-        else
-        {
-            BindState();
-        }
+
+        action();
+    }
+
+    private void OnViewModelStateChanged(object? sender, EventArgs e)
+    {
+        RunOnUiThread(BindState);
     }
 
     private void BindState()
     {
         _headerLabel.Text = BuildHeaderText();
         _gridControl.DataSource = _viewModel.Rows;
+        _gridView.RefreshData();
     }
 
     private void OnLocationChanged(object? sender, GameLocation location)
     {
-        if (IsDisposed)
-        {
-            return;
-        }
-
         ArgumentNullException.ThrowIfNull(location);
-        if (InvokeRequired)
-        {
-            BeginInvoke(new Action(() => _ = RefreshMapSafeAsync(location.MapCode)));
-        }
-        else
-        {
-            _ = RefreshMapSafeAsync(location.MapCode);
-        }
+        RunOnUiThread(() => _ = RefreshMapSafeAsync(location.MapCode));
     }
 
     private void OnStatusChanged(object? sender, GameHookStatus status)
     {
-        if (IsDisposed)
-        {
-            return;
-        }
-
-        if (InvokeRequired)
-        {
-            BeginInvoke(new Action(() => _viewModel.UpdateHookStatus(status)));
-        }
-        else
-        {
-            _viewModel.UpdateHookStatus(status);
-        }
+        RunOnUiThread(() => _viewModel.UpdateHookStatus(status));
     }
 
     private async Task RefreshMapSafeAsync(string mapCode)
@@ -175,24 +184,27 @@ public partial class OverlayForm : XtraForm
         }
     }
 
-    private void OnGridViewRowStyle(object sender, RowStyleEventArgs e)
+    private void OnGridViewRowCellStyle(object sender, RowCellStyleEventArgs e)
     {
         if (e.RowHandle < 0)
         {
             return;
         }
 
-        if (_gridView.GetRow(e.RowHandle) is OverlayRow row)
+        if (_gridView.GetRow(e.RowHandle) is not OverlayRow row)
         {
-            if (row.Rarity == Rarity.Legendary)
-            {
-                e.Appearance.ForeColor = Color.DarkOrange;
-            }
+            return;
+        }
 
-            if (row.IsHuntTarget)
-            {
-                e.Appearance.FontStyleDelta = FontStyle.Bold;
-            }
+        if (e.Column.FieldName == nameof(OverlayRow.ItemName))
+        {
+            e.Appearance.ForeColor = BorderlandsTheme.GetRarityColor(row.Rarity);
+            e.Appearance.Options.UseForeColor = true;
+        }
+
+        if (row.IsHuntTarget)
+        {
+            e.Appearance.FontStyleDelta = FontStyle.Bold;
         }
     }
 
@@ -253,8 +265,7 @@ public partial class OverlayForm : XtraForm
     {
         if (m.Msg == WmHotkey)
         {
-            int id = m.WParam.ToInt32();
-            HandleHotkey(id);
+            HandleHotkey(m.WParam.ToInt32());
         }
 
         base.WndProc(ref m);
@@ -277,4 +288,3 @@ public partial class OverlayForm : XtraForm
     }
 }
 #pragma warning restore CA1848
-
