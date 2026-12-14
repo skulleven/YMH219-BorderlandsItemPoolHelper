@@ -15,6 +15,8 @@ public sealed class BorderlandsThemeTests
         Assert.Equal(Color.FromArgb(0x35, 0x65, 0x7E), BorderlandsTheme.EchoTeal);
         Assert.Equal(Color.FromArgb(0xD4, 0xBC, 0x19), BorderlandsTheme.AccentGold);
         Assert.Equal(Color.FromArgb(0xFF, 0xCC, 0x00), BorderlandsTheme.AccentYellow);
+        Assert.Equal(Color.FromArgb(0x38, 0x87, 0xA4), BorderlandsTheme.ScrollbarBar);
+        Assert.Equal(Color.FromArgb(0x28, 0x4C, 0x68), BorderlandsTheme.ScrollbarTrack);
     }
 
     [Fact]

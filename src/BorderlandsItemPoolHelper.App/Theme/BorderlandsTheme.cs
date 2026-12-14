@@ -2,7 +2,9 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using BorderlandsItemPoolHelper.Core;
+using DevExpress.Data;
 using DevExpress.LookAndFeel;
+using DevExpress.Skins;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
@@ -26,6 +28,8 @@ public static class BorderlandsTheme
     public static readonly Color TextPrimary = Color.FromArgb(0xF0, 0xF7, 0xFA);
     public static readonly Color TextMuted = Color.FromArgb(0xA9, 0xD1, 0xE2);
     public static readonly Color TextOnYellow = Color.FromArgb(0x10, 0x18, 0x20);
+    public static readonly Color ScrollbarBar = Color.FromArgb(0x38, 0x87, 0xA4);
+    public static readonly Color ScrollbarTrack = Color.FromArgb(0x28, 0x4C, 0x68);
 
     public static Color GetRarityColor(Rarity rarity)
     {
@@ -97,14 +101,14 @@ public static class BorderlandsTheme
 
         button.Appearance.BackColor = highlighted ? AccentYellow : AccentGold;
         button.Appearance.ForeColor = TextOnYellow;
-        button.Appearance.BorderColor = EchoBorderDark;
+        button.Appearance.BorderColor = highlighted ? EchoBevelLight : EchoBorderDark;
         button.Appearance.Font = CreateDisplayFont(11.5F, FontStyle.Bold);
         button.Appearance.Options.UseBackColor = true;
         button.Appearance.Options.UseForeColor = true;
         button.Appearance.Options.UseBorderColor = true;
         button.Appearance.Options.UseFont = true;
 
-        button.AppearanceHovered.BackColor = AccentYellow;
+        button.AppearanceHovered.BackColor = highlighted ? AccentYellow : Color.FromArgb(0xDF, 0xC7, 0x22);
         button.AppearanceHovered.ForeColor = TextOnYellow;
         button.AppearanceHovered.BorderColor = EchoBevelLight;
         button.AppearanceHovered.Options.UseBackColor = true;
@@ -115,6 +119,7 @@ public static class BorderlandsTheme
         button.AppearancePressed.ForeColor = TextOnYellow;
         button.AppearancePressed.Options.UseBackColor = true;
         button.AppearancePressed.Options.UseForeColor = true;
+        button.Invalidate();
     }
 
     public static void ApplyCheckButtonStyle(CheckButton button)
@@ -154,8 +159,7 @@ public static class BorderlandsTheme
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(view);
 
-        grid.LookAndFeel.UseDefaultLookAndFeel = false;
-        grid.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        grid.LookAndFeel.UseDefaultLookAndFeel = true;
 
         view.BorderStyle = BorderStyles.NoBorder;
         view.OptionsView.ShowGroupPanel = false;
@@ -213,6 +217,109 @@ public static class BorderlandsTheme
         view.Appearance.HeaderPanel.Options.UseForeColor = true;
         view.Appearance.HeaderPanel.Options.UseBorderColor = true;
         view.Appearance.HeaderPanel.Options.UseFont = true;
+
+        view.CustomDrawColumnHeader -= OnCustomDrawColumnHeader;
+        view.CustomDrawColumnHeader += OnCustomDrawColumnHeader;
+    }
+
+    private static void OnCustomDrawColumnHeader(object? sender, ColumnHeaderCustomDrawEventArgs e)
+    {
+        if (e.Bounds.Width <= 0 || e.Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        bool isSorted = e.Column is not null && e.Column.SortOrder != ColumnSortOrder.None;
+        Color topColor = isSorted ? EchoCyan : EchoTeal;
+        Color bottomColor = isSorted ? EchoTeal : ScrollbarTrack;
+
+        using (LinearGradientBrush bg = new(e.Bounds, topColor, bottomColor, LinearGradientMode.Vertical))
+        {
+            e.Graphics.FillRectangle(bg, e.Bounds);
+        }
+
+        using (Pen dividerPen = new(EchoBorderDark, 1F))
+        using (Pen bottomPen = new(EchoBorderDark, 2F))
+        {
+            e.Graphics.DrawLine(dividerPen, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom);
+            e.Graphics.DrawLine(bottomPen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+        }
+
+        if (e.Column is not null)
+        {
+            Rectangle textRect = new(e.Bounds.X + 6, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 22), e.Bounds.Height);
+            Color textColor = isSorted ? AccentYellow : TextPrimary;
+            using StringFormat sf = new() { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+            using SolidBrush textBrush = new(textColor);
+            e.Graphics.DrawString(e.Info.Caption, e.Appearance.Font, textBrush, textRect, sf);
+
+            if (isSorted)
+            {
+                DrawSortArrow(e.Graphics, e.Bounds, e.Column.SortOrder == ColumnSortOrder.Ascending);
+            }
+        }
+
+        e.Handled = true;
+    }
+
+    private static void DrawSortArrow(Graphics g, Rectangle bounds, bool ascending)
+    {
+        int cx = bounds.Right - 11;
+        int cy = bounds.Top + (bounds.Height / 2);
+        Point[] pts = ascending
+            ? [new Point(cx, cy - 3), new Point(cx - 4, cy + 3), new Point(cx + 4, cy + 3)]
+            : [new Point(cx - 4, cy - 3), new Point(cx + 4, cy - 3), new Point(cx, cy + 3)];
+
+        using SolidBrush arrowBrush = new(AccentYellow);
+        g.FillPolygon(arrowBrush, pts);
+    }
+
+    public static void ConfigureGlobalScrollbars()
+    {
+        UserLookAndFeel.Default.SetSkinStyle(SkinStyle.Basic);
+        Skin? skin = CommonSkins.GetSkin(UserLookAndFeel.Default);
+        if (skin is null)
+        {
+            return;
+        }
+
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollButtonThumb, ScrollbarBar, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollButtonThumbVert, ScrollbarBar, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollButtonTouchThumb, ScrollbarBar, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollButtonTouchThumbVert, ScrollbarBar, 14, 48);
+
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollShaft, ScrollbarTrack, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollShaftVert, ScrollbarTrack, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollTouchBackground, ScrollbarTrack, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollTouchBackgroundVert, ScrollbarTrack, 14, 48);
+        ApplySolidSkinElement(skin, CommonSkins.SkinScrollButton, ScrollbarTrack, 14, 48);
+
+        LookAndFeelHelper.ForceDefaultLookAndFeelChanged();
+    }
+
+    private static void ApplySolidSkinElement(Skin skin, string elementName, Color color, int width, int height)
+    {
+        SkinElement? element = skin[elementName];
+        if (element is null)
+        {
+            return;
+        }
+
+        element.Color.BackColor = color;
+        element.Color.SolidImageCenterColor = color;
+        element.Image.ImageCount = 1;
+        element.Image.SvgPalettes.Clear();
+
+#pragma warning disable CA2000 // Ownership of Bitmap is transferred to DevExpress SkinElement.
+        Bitmap bmp = new(width, height);
+#pragma warning restore CA2000
+        using (Graphics g = Graphics.FromImage(bmp))
+        using (SolidBrush brush = new(color))
+        {
+            g.FillRectangle(brush, 0, 0, width, height);
+        }
+
+        element.SetActualImage(bmp, true);
     }
 }
 

@@ -21,7 +21,8 @@ public sealed record OverlayRow(
     int Kills50,
     int Kills90,
     bool IsHuntTarget,
-    Verification Verification);
+    Verification Verification,
+    bool IsInCurrentLocation = true);
 
 #pragma warning disable CA1848
 public sealed class OverlayViewModel
@@ -69,13 +70,14 @@ public sealed class OverlayViewModel
         var mapDrops = await _repository.GetDropsForMapAsync(mapCode, MinRarity, ct).ConfigureAwait(false);
         var huntDrops = await _repository.GetActiveHuntDropsAsync(ct).ConfigureAwait(false);
 
-        var huntItemIds = new HashSet<int>();
+        var huntKeys = new HashSet<(int ItemId, int EnemyId)>();
         foreach (var drop in huntDrops)
         {
-            huntItemIds.Add(drop.ItemId);
+            huntKeys.Add((drop.ItemId, drop.EnemyId));
         }
 
         var filteredMapDrops = FilterAndSort(mapDrops);
+        var filteredHuntDrops = FilterAndSort(huntDrops);
 
         CurrentMapCode = mapCode;
 
@@ -83,10 +85,21 @@ public sealed class OverlayViewModel
         {
             IsShowingFallbackHuntList = false;
             HeaderText = $"{filteredMapDrops[0].LocationName} ({mapCode}) — {HookStatus}";
-            var rows = new List<OverlayRow>(filteredMapDrops.Count);
+            var rows = new List<OverlayRow>(filteredMapDrops.Count + filteredHuntDrops.Count);
             foreach (var drop in filteredMapDrops)
             {
-                rows.Add(ToOverlayRow(drop, huntItemIds.Contains(drop.ItemId)));
+                rows.Add(ToOverlayRow(drop, huntKeys.Contains((drop.ItemId, drop.EnemyId)), isInCurrentLocation: true));
+            }
+
+            foreach (var drop in filteredHuntDrops)
+            {
+                if (string.Equals(drop.MapCode, mapCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var row = ToOverlayRow(drop, isHuntTarget: true, isInCurrentLocation: false);
+                rows.Add(row with { EnemyName = $"{drop.EnemyName} (Go to: {drop.LocationName})" });
             }
 
             Rows = rows;
@@ -94,10 +107,10 @@ public sealed class OverlayViewModel
         else
         {
             IsShowingFallbackHuntList = true;
-            var fallbackRows = new List<OverlayRow>();
-            foreach (var drop in FilterAndSort(huntDrops))
+            var fallbackRows = new List<OverlayRow>(filteredHuntDrops.Count);
+            foreach (var drop in filteredHuntDrops)
             {
-                var row = ToOverlayRow(drop, isHuntTarget: true);
+                var row = ToOverlayRow(drop, isHuntTarget: true, isInCurrentLocation: false);
                 fallbackRows.Add(row with { EnemyName = $"{drop.EnemyName} (Go to: {drop.LocationName})" });
             }
 
@@ -106,6 +119,28 @@ public sealed class OverlayViewModel
         }
 
         _logger.LogDebug("Overlay refreshed for map {MapCode}: {RowCount} rows, fallback={IsFallback}", mapCode, Rows.Count, IsShowingFallbackHuntList);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task RefreshActiveHuntListAsync(CancellationToken ct)
+    {
+        if (CurrentMapCode is not null)
+        {
+            await RefreshForMapAsync(CurrentMapCode, ct).ConfigureAwait(false);
+            return;
+        }
+
+        _logger.LogDebug("Refreshing overlay active hunt list without an active map.");
+        var huntDrops = await _repository.GetActiveHuntDropsAsync(ct).ConfigureAwait(false);
+        var fallbackRows = new List<OverlayRow>();
+        foreach (var drop in FilterAndSort(huntDrops))
+        {
+            var row = ToOverlayRow(drop, isHuntTarget: true, isInCurrentLocation: false);
+            fallbackRows.Add(row with { EnemyName = $"{drop.EnemyName} (Go to: {drop.LocationName})" });
+        }
+
+        IsShowingFallbackHuntList = true;
+        Rows = fallbackRows;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -141,7 +176,7 @@ public sealed class OverlayViewModel
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public static OverlayRow ToOverlayRow(DropEntry entry, bool isHuntTarget)
+    public static OverlayRow ToOverlayRow(DropEntry entry, bool isHuntTarget, bool isInCurrentLocation = true)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
@@ -166,7 +201,8 @@ public sealed class OverlayViewModel
             kills50,
             kills90,
             isHuntTarget,
-            entry.Verification);
+            entry.Verification,
+            isInCurrentLocation);
     }
 
     private List<DropEntry> FilterAndSort(IReadOnlyList<DropEntry> drops)

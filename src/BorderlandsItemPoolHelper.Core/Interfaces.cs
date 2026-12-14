@@ -6,7 +6,7 @@ public interface IDropRepository
     Task<IReadOnlyList<DropEntry>> GetDropsForItemAsync(int itemId, CancellationToken ct);
     Task<IReadOnlyList<DropEntry>> SearchAsync(string? text, Rarity minRarity, CancellationToken ct);
     Task<IReadOnlyList<DropEntry>> GetActiveHuntDropsAsync(CancellationToken ct);
-    Task SetHuntTargetAsync(int itemId, bool active, CancellationToken ct);
+    Task SetHuntTargetAsync(int itemId, int enemyId, bool active, CancellationToken ct);
 }
 
 public interface ILocationProvider : IAsyncDisposable

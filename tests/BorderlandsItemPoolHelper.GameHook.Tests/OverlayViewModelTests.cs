@@ -148,6 +148,83 @@ public sealed class OverlayViewModelTests
         Assert.Equal("Waiting for Borderlands 2...", vm.HeaderText);
     }
 
+    [Fact]
+    public async Task RefreshActiveHuntListAsync_WhenNoMapLoaded_PopulatesHuntRowsAndRaisesStateChanged()
+    {
+        var repo = new FakeDropRepository
+        {
+            HuntDrops = [CreateEntry(10, "Hornet", Rarity.Legendary, 0.10m)],
+        };
+        var vm = new OverlayViewModel(repo);
+        bool raised = false;
+        vm.StateChanged += (_, _) => raised = true;
+
+        await vm.RefreshActiveHuntListAsync(CancellationToken.None);
+
+        Assert.True(raised);
+        Assert.True(vm.IsShowingFallbackHuntList);
+        var row = Assert.Single(vm.Rows);
+        Assert.Equal("Hornet", row.ItemName);
+        Assert.True(row.IsHuntTarget);
+    }
+
+    [Fact]
+    public async Task RefreshActiveHuntListAsync_WhenMapLoaded_RefreshesMapRowsWithUpdatedHuntStatus()
+    {
+        var repo = new FakeDropRepository
+        {
+            MapDrops = [CreateEntry(1, "Bitch", Rarity.Legendary, 0.05m)],
+            HuntDrops = [],
+        };
+        var vm = new OverlayViewModel(repo);
+
+        await vm.RefreshForMapAsync("Boss_Cliffs_P", CancellationToken.None);
+        Assert.False(vm.Rows[0].IsHuntTarget);
+
+        repo.HuntDrops.Add(CreateEntry(1, "Bitch", Rarity.Legendary, 0.05m));
+        await vm.RefreshActiveHuntListAsync(CancellationToken.None);
+        Assert.True(vm.Rows[0].IsHuntTarget);
+        Assert.True(vm.Rows[0].IsInCurrentLocation);
+    }
+
+    [Fact]
+    public async Task RefreshForMapAsync_IncludesBothCurrentMapDropsAndOffMapHuntItems()
+    {
+        var offMapHunt = new DropEntry(
+            ItemId: 99,
+            ItemName: "Unkempt Harold",
+            Rarity: Rarity.Legendary,
+            ItemType: ItemType.Pistol,
+            Manufacturer: "Torgue",
+            EnemyId: 299,
+            EnemyName: "Savage Lee",
+            EnemyKind: EnemyKind.Named,
+            MapCode: "Ice_P",
+            LocationName: "Three Horns - Divide",
+            PoolDropChance: 0.10m,
+            ItemDropChance: 0.10m,
+            Verification: Verification.CommunityEstimate);
+
+        var repo = new FakeDropRepository
+        {
+            MapDrops = [CreateEntry(1, "Hornet", Rarity.Legendary, 0.10m)],
+            HuntDrops = [CreateEntry(1, "Hornet", Rarity.Legendary, 0.10m), offMapHunt],
+        };
+        var vm = new OverlayViewModel(repo);
+
+        await vm.RefreshForMapAsync("MAP1", CancellationToken.None);
+
+        Assert.Equal(2, vm.Rows.Count);
+        Assert.Equal("Hornet", vm.Rows[0].ItemName);
+        Assert.True(vm.Rows[0].IsInCurrentLocation);
+        Assert.True(vm.Rows[0].IsHuntTarget);
+
+        Assert.Equal("Unkempt Harold", vm.Rows[1].ItemName);
+        Assert.False(vm.Rows[1].IsInCurrentLocation);
+        Assert.True(vm.Rows[1].IsHuntTarget);
+        Assert.Contains("(Go to: Three Horns - Divide)", vm.Rows[1].EnemyName, StringComparison.Ordinal);
+    }
+
     private static DropEntry CreateEntry(
         int itemId,
         string itemName,
@@ -188,7 +265,7 @@ public sealed class OverlayViewModelTests
         public Task<IReadOnlyList<DropEntry>> GetActiveHuntDropsAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DropEntry>>(HuntDrops);
 
-        public Task SetHuntTargetAsync(int itemId, bool active, CancellationToken ct) =>
+        public Task SetHuntTargetAsync(int itemId, int enemyId, bool active, CancellationToken ct) =>
             Task.CompletedTask;
     }
 }

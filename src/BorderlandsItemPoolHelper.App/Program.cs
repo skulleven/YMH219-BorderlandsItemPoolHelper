@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using BorderlandsItemPoolHelper.App.Diagnostics;
 using BorderlandsItemPoolHelper.App.Main;
 using BorderlandsItemPoolHelper.App.Overlay;
+using BorderlandsItemPoolHelper.App.Theme;
 using BorderlandsItemPoolHelper.Core;
 using BorderlandsItemPoolHelper.Data;
 using BorderlandsItemPoolHelper.GameHook;
@@ -24,6 +25,7 @@ public static class Program
         ArgumentNullException.ThrowIfNull(args);
 
         ApplicationConfiguration.Initialize();
+        BorderlandsTheme.ConfigureGlobalScrollbars();
 
         using IHost host = AppHost.BuildHost(args);
 

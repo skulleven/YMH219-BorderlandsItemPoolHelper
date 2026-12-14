@@ -128,15 +128,16 @@ public sealed class SqliteDropRepositoryTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(int.MinValue)]
-    public async Task SetHuntTargetAsync_NonPositiveItemId_Throws(int itemId)
+    [InlineData(0, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(1, 0)]
+    [InlineData(1, -1)]
+    public async Task SetHuntTargetAsync_NonPositiveIds_Throws(int itemId, int enemyId)
     {
         var factory = new SqliteConnectionFactory("Data Source=:memory:");
         var repo = new SqliteDropRepository(factory, NullRepoLogger);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            repo.SetHuntTargetAsync(itemId, true, CancellationToken.None));
+            repo.SetHuntTargetAsync(itemId, enemyId, true, CancellationToken.None));
     }
 
     [Fact]
@@ -145,11 +146,12 @@ public sealed class SqliteDropRepositoryTests
         var databaseDir = SqliteTestDatabase.LocateDatabaseDir();
         var scripts = SqlMigrator.DiscoverScripts(databaseDir).ToList();
 
-        Assert.Equal(50, scripts.Count);
+        Assert.Equal(51, scripts.Count);
 
         var names = new HashSet<string>(scripts.Select(s => s.RelativeName), StringComparer.Ordinal);
         Assert.Contains("001_schema.sql", names);
         Assert.Contains("002_functions.sql", names);
+        Assert.Contains("003_hunt_target_enemy.sql", names);
         Assert.Contains("010_items.sql", names);
         Assert.Contains("011_items_dlc.sql", names);
         Assert.Contains("012_items_extended.sql", names);
@@ -217,13 +219,16 @@ public sealed class SqliteDropRepositoryTests
         Assert.NotEmpty(byItem);
         Assert.All(byItem, r => Assert.Equal(hornet.ItemId, r.ItemId));
 
-        await repo.SetHuntTargetAsync(hornet.ItemId, true, CancellationToken.None);
+        await repo.SetHuntTargetAsync(glacialRow.ItemId, glacialRow.EnemyId, true, CancellationToken.None);
         var activeAfterEnable = await repo.GetActiveHuntDropsAsync(CancellationToken.None);
-        Assert.Contains(activeAfterEnable, r => r.ItemId == hornet.ItemId);
+        var onlyHunted = Assert.Single(activeAfterEnable);
+        Assert.Equal(glacialRow.ItemId, onlyHunted.ItemId);
+        Assert.Equal(glacialRow.EnemyId, onlyHunted.EnemyId);
+        Assert.Equal("Knuckle Dragger", onlyHunted.EnemyName);
 
-        await repo.SetHuntTargetAsync(hornet.ItemId, false, CancellationToken.None);
+        await repo.SetHuntTargetAsync(glacialRow.ItemId, glacialRow.EnemyId, false, CancellationToken.None);
         var activeAfterDisable = await repo.GetActiveHuntDropsAsync(CancellationToken.None);
-        Assert.DoesNotContain(activeAfterDisable, r => r.ItemId == hornet.ItemId);
+        Assert.Empty(activeAfterDisable);
     }
 }
 

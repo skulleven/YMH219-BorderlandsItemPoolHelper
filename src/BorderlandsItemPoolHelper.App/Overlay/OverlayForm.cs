@@ -50,6 +50,8 @@ public partial class OverlayForm : XtraForm
     [LibraryImport("user32.dll", SetLastError = true)]
     private static partial nint SendMessageW(nint hWnd, int msg, nint wParam, nint lParam);
 
+    public event EventHandler<bool>? ClickThroughChanged;
+
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsClickThrough { get; private set; } = true;
 
@@ -98,6 +100,7 @@ public partial class OverlayForm : XtraForm
             ? BorderlandsTheme.AccentGold
             : BorderlandsTheme.AccentYellow;
         _headerLabel.Text = BuildHeaderText();
+        ClickThroughChanged?.Invoke(this, enabled);
     }
 
     private void ConfigureWindow()
@@ -202,7 +205,7 @@ public partial class OverlayForm : XtraForm
             e.Appearance.Options.UseForeColor = true;
         }
 
-        if (row.IsHuntTarget)
+        if (row.IsInCurrentLocation)
         {
             e.Appearance.FontStyleDelta = FontStyle.Bold;
         }

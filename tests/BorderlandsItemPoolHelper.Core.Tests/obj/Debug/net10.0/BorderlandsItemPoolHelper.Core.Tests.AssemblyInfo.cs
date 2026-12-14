@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BorderlandsItemPoolHelper.Core.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+94685813e9b2bcfc66525462f9d31a0e6a12ba11")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cc1c5d3ab27b954a6cb34f3795e54fc627a17fda")]
 [assembly: System.Reflection.AssemblyProductAttribute("BorderlandsItemPoolHelper.Core.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BorderlandsItemPoolHelper.Core.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

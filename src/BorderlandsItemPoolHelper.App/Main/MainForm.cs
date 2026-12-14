@@ -17,6 +17,7 @@ namespace BorderlandsItemPoolHelper.App.Main;
 public sealed class MainGridRow
 {
     public int ItemId { get; set; }
+    public int EnemyId { get; set; }
     public bool IsHuntTarget { get; set; }
     public string ItemName { get; set; } = string.Empty;
     public Rarity Rarity { get; set; }
@@ -65,14 +66,43 @@ public partial class MainForm : XtraForm
 
         _locationProvider.StatusChanged += OnLocationStatusChanged;
         _locationProvider.LocationChanged += OnLocationChanged;
+        _overlayForm.VisibleChanged += OnOverlayStateChanged;
+        _overlayForm.ClickThroughChanged += OnOverlayClickThroughChanged;
         Load += OnFormLoad;
     }
 
     private void OnFormLoad(object? sender, EventArgs e)
     {
+        SyncOverlayButtonStates();
         UpdateHookStatusDisplay(_locationProvider.Status, _overlayViewModel.CurrentMapCode);
         _ = ReloadGridSafeAsync();
+        _ = RefreshOverlayHuntListSafeAsync();
     }
+
+    private void SyncOverlayButtonStates()
+    {
+        if (_overlayForm.IsDisposed)
+        {
+            return;
+        }
+
+        bool overlayVisible = _overlayForm.Visible;
+        _btnToggleOverlay.Text = overlayVisible ? "OVERLAY: ON [O]" : "OVERLAY: OFF [O]";
+        BorderlandsTheme.ApplyButtonStyle(_btnToggleOverlay, highlighted: overlayVisible);
+
+        bool unlocked = !_overlayForm.IsClickThrough;
+        _btnToggleLock.Text = unlocked ? "LOCK OVERLAY [L]" : "UNLOCK OVERLAY [L]";
+        BorderlandsTheme.ApplyButtonStyle(_btnToggleLock, highlighted: unlocked);
+    }
+
+    private void OnOverlayStateChanged(object? sender, EventArgs e) =>
+        RunOnUiThread(SyncOverlayButtonStates);
+
+    private void OnOverlayClickThroughChanged(object? sender, bool isClickThrough) =>
+        RunOnUiThread(SyncOverlayButtonStates);
+
+    private void OnHuntCheckEditValueChanged(object? sender, EventArgs e) =>
+        _gridView.PostEditor();
 
     private void OnLocationStatusChanged(object? sender, GameHookStatus status)
     {
@@ -120,6 +150,7 @@ public partial class MainForm : XtraForm
         if (!_overlayForm.IsDisposed)
         {
             _overlayForm.Visible = !_overlayForm.Visible;
+            SyncOverlayButtonStates();
         }
     }
 
@@ -131,9 +162,7 @@ public partial class MainForm : XtraForm
         }
 
         _overlayForm.SetClickThrough(!_overlayForm.IsClickThrough);
-        _btnToggleLock.Text = _overlayForm.IsClickThrough
-            ? "UNLOCK OVERLAY [L]"
-            : "LOCK OVERLAY [L]";
+        SyncOverlayButtonStates();
     }
 
     private void OnLegendaryOnlyChanged(object? sender, EventArgs e)
@@ -191,7 +220,7 @@ public partial class MainForm : XtraForm
 
         if (_gridView.GetRow(e.RowHandle) is MainGridRow row)
         {
-            _ = UpdateHuntTargetSafeAsync(row.ItemId, row.IsHuntTarget);
+            _ = UpdateHuntTargetSafeAsync(row.ItemId, row.EnemyId, row.IsHuntTarget);
         }
     }
 
@@ -215,10 +244,10 @@ public partial class MainForm : XtraForm
 
         var rows = await _repository.SearchAsync(query, rarity, CancellationToken.None).ConfigureAwait(true);
         var huntDrops = await _repository.GetActiveHuntDropsAsync(CancellationToken.None).ConfigureAwait(true);
-        var huntIds = new HashSet<int>(huntDrops.Select(d => d.ItemId));
+        var huntKeys = new HashSet<(int ItemId, int EnemyId)>(huntDrops.Select(d => (d.ItemId, d.EnemyId)));
 
         var display = rows
-            .Select(entry => MapRow(entry, huntIds.Contains(entry.ItemId)))
+            .Select(entry => MapRow(entry, huntKeys.Contains((entry.ItemId, entry.EnemyId))))
             .ToList();
 
         _gridControl.DataSource = display;
@@ -233,6 +262,7 @@ public partial class MainForm : XtraForm
         return new MainGridRow
         {
             ItemId = entry.ItemId,
+            EnemyId = entry.EnemyId,
             IsHuntTarget = isHuntTarget,
             ItemName = entry.ItemName,
             Rarity = entry.Rarity,
@@ -250,21 +280,29 @@ public partial class MainForm : XtraForm
         };
     }
 
-    private async Task UpdateHuntTargetSafeAsync(int itemId, bool active)
+    private async Task UpdateHuntTargetSafeAsync(int itemId, int enemyId, bool active)
     {
         try
         {
-            await _repository.SetHuntTargetAsync(itemId, active, CancellationToken.None).ConfigureAwait(true);
-
-            if (_overlayViewModel.CurrentMapCode is not null)
-            {
-                await _overlayViewModel.RefreshForMapAsync(_overlayViewModel.CurrentMapCode, CancellationToken.None).ConfigureAwait(true);
-            }
+            await _repository.SetHuntTargetAsync(itemId, enemyId, active, CancellationToken.None).ConfigureAwait(true);
+            await _overlayViewModel.RefreshActiveHuntListAsync(CancellationToken.None).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to update hunt target for item {ItemId}.", itemId);
+            _logger.LogError(ex, "Failed to update hunt target for item {ItemId} (enemy {EnemyId}).", itemId, enemyId);
             _lblDropCount.Text = "HUNT SAVE ERROR";
+        }
+    }
+
+    private async Task RefreshOverlayHuntListSafeAsync()
+    {
+        try
+        {
+            await _overlayViewModel.RefreshActiveHuntListAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to refresh overlay hunt list.");
         }
     }
 }

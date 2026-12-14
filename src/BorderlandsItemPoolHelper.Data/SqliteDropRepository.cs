@@ -113,7 +113,7 @@ public sealed class SqliteDropRepository : IDropRepository
             SELECT v.item_id, v.item_name, v.rarity, v.item_type, v.manufacturer, v.enemy_id, v.enemy_name,
                    v.enemy_kind, v.map_code, v.location_name, v.pool_drop_chance, v.item_drop_chance, v.verification
             FROM v_item_drop_chance v
-            JOIN hunt_target h ON h.item_id = v.item_id
+            JOIN hunt_target h ON h.item_id = v.item_id AND h.enemy_id = v.enemy_id
             WHERE h.is_active = 1
             ORDER BY v.item_name ASC, v.item_drop_chance DESC;
             """;
@@ -127,17 +127,22 @@ public sealed class SqliteDropRepository : IDropRepository
         return results;
     }
 
-    public async Task SetHuntTargetAsync(int itemId, bool active, CancellationToken ct)
+    public async Task SetHuntTargetAsync(int itemId, int enemyId, bool active, CancellationToken ct)
     {
         if (itemId <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(itemId), itemId, "Item id must be greater than zero.");
         }
 
+        if (enemyId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(enemyId), enemyId, "Enemy id must be greater than zero.");
+        }
+
         const string sql = """
-            INSERT INTO hunt_target (item_id, is_active, added_at)
-            VALUES (@item_id, @active, datetime('now'))
-            ON CONFLICT (item_id) DO UPDATE
+            INSERT INTO hunt_target (item_id, enemy_id, is_active, added_at)
+            VALUES (@item_id, @enemy_id, @active, datetime('now'))
+            ON CONFLICT (item_id, enemy_id) DO UPDATE
             SET is_active = excluded.is_active,
                 added_at = datetime('now');
             """;
@@ -146,10 +151,11 @@ public sealed class SqliteDropRepository : IDropRepository
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = sql;
         command.Parameters.AddWithValue("@item_id", itemId);
+        command.Parameters.AddWithValue("@enemy_id", enemyId);
         command.Parameters.AddWithValue("@active", active ? 1 : 0);
 
         int affected = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        LogHuntUpsert(affected, itemId, active);
+        LogHuntUpsert(affected, itemId, enemyId, active);
     }
 
     private static async Task<IReadOnlyList<DropEntry>> ReadDropEntriesAsync(SqliteCommand command, CancellationToken ct)
@@ -296,8 +302,8 @@ public sealed class SqliteDropRepository : IDropRepository
     private void LogHuntQuery(int count) =>
         _logger.LogDebug("Active hunt drop query returned {Count} rows.", count);
 
-    private void LogHuntUpsert(int affected, int itemId, bool active) =>
-        _logger.LogInformation("Hunt target for item {ItemId} set to active={Active} ({Affected} rows affected).", itemId, active, affected);
+    private void LogHuntUpsert(int affected, int itemId, int enemyId, bool active) =>
+        _logger.LogInformation("Hunt target for item {ItemId} (enemy {EnemyId}) set to active={Active} ({Affected} rows affected).", itemId, enemyId, active, affected);
 #pragma warning restore CA1848
 }
 

@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using BorderlandsItemPoolHelper.App.Theme;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
@@ -33,6 +34,7 @@ partial class MainForm
     private EchoPanelControl _gridFrame = null!;
     private GridControl _gridControl = null!;
     private GridView _gridView = null!;
+    private RepositoryItemCheckEdit _huntCheckEdit = null!;
 
     protected override void Dispose(bool disposing)
     {
@@ -40,6 +42,8 @@ partial class MainForm
         {
             _locationProvider.StatusChanged -= OnLocationStatusChanged;
             _locationProvider.LocationChanged -= OnLocationChanged;
+            _overlayForm.VisibleChanged -= OnOverlayStateChanged;
+            _overlayForm.ClickThroughChanged -= OnOverlayClickThroughChanged;
             components?.Dispose();
         }
 
@@ -67,8 +71,10 @@ partial class MainForm
         _gridFrame = new EchoPanelControl();
         _gridControl = new GridControl();
         _gridView = new GridView();
+        _huntCheckEdit = new RepositoryItemCheckEdit();
 
         ((ISupportInitialize)_txtSearch.Properties).BeginInit();
+        ((ISupportInitialize)_huntCheckEdit).BeginInit();
         ((ISupportInitialize)_gridControl).BeginInit();
         ((ISupportInitialize)_gridView).BeginInit();
         _sideBar.SuspendLayout();
@@ -94,6 +100,7 @@ partial class MainForm
 
         ((ISupportInitialize)_gridView).EndInit();
         ((ISupportInitialize)_gridControl).EndInit();
+        ((ISupportInitialize)_huntCheckEdit).EndInit();
         ((ISupportInitialize)_txtSearch.Properties).EndInit();
         _gridFrame.ResumeLayout(false);
         _searchBar.ResumeLayout(false);
@@ -269,13 +276,20 @@ partial class MainForm
         _gridControl.Dock = DockStyle.Fill;
         _gridControl.MainView = _gridView;
         _gridControl.Name = "_gridControl";
+        _gridControl.RepositoryItems.Add(_huntCheckEdit);
         _gridControl.ViewCollection.AddRange(new BaseView[] { _gridView });
+
+        _huntCheckEdit.Name = "_huntCheckEdit";
+        _huntCheckEdit.EditValueChanged += OnHuntCheckEditValueChanged;
+
+        GridColumn colHunt = CreateColumn(nameof(MainGridRow.IsHuntTarget), "HUNT", 0, allowEdit: true, width: 58);
+        colHunt.ColumnEdit = _huntCheckEdit;
 
         _gridView.GridControl = _gridControl;
         _gridView.Name = "_gridView";
         _gridView.Columns.AddRange(
         [
-            CreateColumn(nameof(MainGridRow.IsHuntTarget), "HUNT", 0, allowEdit: true, width: 58),
+            colHunt,
             CreateColumn(nameof(MainGridRow.ItemName), "ITEM", 1, allowEdit: false, width: 210),
             CreateColumn(nameof(MainGridRow.Rarity), "RARITY", 2, allowEdit: false, width: 100),
             CreateColumn(nameof(MainGridRow.ItemType), "TYPE", 3, allowEdit: false, width: 95),
