@@ -193,12 +193,13 @@ public sealed class Ue3ObjectWalker
 
     public string? FindPersistentMapCode()
     {
-        foreach (nint objPtr in EnumerateObjects())
+        IReadOnlyList<nint> objects = EnumerateObjects();
+        for (int i = objects.Count - 1; i >= 0; i--)
         {
-            string? outerName = TryGetPersistentMapOuter(objPtr);
+            string? outerName = TryGetPersistentMapOuter(objects[i]);
             if (outerName is not null)
             {
-                _logger?.LogDebug("Found persistent map code '{MapCode}'.", outerName);
+                _logger?.LogDebug("Found persistent map code '{MapCode}' at GObjects[{Index}].", outerName, i);
                 return outerName;
             }
         }

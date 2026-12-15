@@ -35,26 +35,31 @@ public sealed class WaylandLayerShellSurface : IDisposable
     private readonly ILogger _logger;
     private readonly object _sync = new();
     private readonly byte[] _receiveBuffer = new byte[65536];
-    private int _receiveCount;
+    private readonly uint[] _bufferIds = new uint[2];
 
-    private int _socketFd;
+    private string _socketPath;
+    private int _receiveCount;
+    private int _socketFd = -1;
     private int _shmFd = -1;
     private nint _shmMap = nint.Zero;
     private nuint _shmMapLength;
-    private bool _disposed;
+    private int _frameBytes;
+    private int _activeSlot;
+    private byte[]? _lastFrame;
 
     private uint _nextId = 9;
-    private uint _bufferId;
     private int _width;
     private int _height;
     private OverlayCorner _corner;
     private int _margin;
     private bool _clickThrough;
     private bool _visible = true;
-    private bool _hasBuffer;
+    private bool _connectionLost;
+    private bool _disposed;
 
     private WaylandLayerShellSurface(
         ILogger logger,
+        string socketPath,
         int socketFd,
         int width,
         int height,
@@ -63,6 +68,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
         bool clickThrough)
     {
         _logger = logger;
+        _socketPath = socketPath;
         _socketFd = socketFd;
         _width = width;
         _height = height;
@@ -166,8 +172,8 @@ public sealed class WaylandLayerShellSurface : IDisposable
         WaylandLayerShellSurface? surface = null;
         try
         {
-            surface = new WaylandLayerShellSurface(logger, fd, width, height, corner, margin, clickThrough);
-            if (!surface.Initialize())
+            surface = new WaylandLayerShellSurface(logger, socketPath, fd, width, height, corner, margin, clickThrough);
+            if (!surface.InitializeLocked())
             {
                 surface.Dispose();
                 return null;
@@ -206,8 +212,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
             }
 
             _clickThrough = enabled;
-            ApplyInputRegionLocked();
-            CommitSurfaceLocked();
+            if (!_visible)
+            {
+                return;
+            }
+
+            ExecuteWithReconnectLocked(() =>
+            {
+                ApplyInputRegionLocked(_clickThrough);
+                CommitSurfaceLocked();
+            });
         }
     }
 
@@ -223,8 +237,11 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
             _corner = corner;
             _margin = margin;
-            ApplyAnchorAndMarginsLocked();
-            CommitSurfaceLocked();
+            ExecuteWithReconnectLocked(() =>
+            {
+                ApplyAnchorAndMarginsLocked();
+                CommitSurfaceLocked();
+            });
         }
     }
 
@@ -238,20 +255,26 @@ public sealed class WaylandLayerShellSurface : IDisposable
             }
 
             _visible = visible;
-            var writer = new WaylandMessageWriter();
-            if (!visible)
+            ExecuteWithReconnectLocked(() =>
             {
-                writer.WriteUInt(0);
-                writer.WriteInt(0);
-                writer.WriteInt(0);
-                SendLocked(writer.Build(SurfaceId, 1), null);
-            }
-            else if (_hasBuffer)
-            {
-                AttachAndDamageLocked(writer, _bufferId, _width, _height);
-            }
-
-            CommitSurfaceLocked();
+                if (!visible)
+                {
+                    ApplyInputRegionLocked(clickThrough: true);
+                    PresentZeroFrameLocked();
+                }
+                else
+                {
+                    ApplyInputRegionLocked(_clickThrough);
+                    if (_lastFrame is not null && _lastFrame.Length == _frameBytes)
+                    {
+                        PresentPixelsLocked(_lastFrame);
+                    }
+                    else
+                    {
+                        CommitSurfaceLocked();
+                    }
+                }
+            });
         }
     }
 
@@ -265,6 +288,8 @@ public sealed class WaylandLayerShellSurface : IDisposable
             throw new ArgumentException("Pixel buffer too small for specified dimensions.", nameof(bgraPixels));
         }
 
+        byte[] copy = bgraPixels[..byteCount].ToArray();
+
         lock (_sync)
         {
             if (_disposed)
@@ -272,57 +297,34 @@ public sealed class WaylandLayerShellSurface : IDisposable
                 return false;
             }
 
-            if (!EnsureShmBufferLocked(byteCount))
+            _lastFrame = copy;
+            if (!_visible)
             {
+                return true;
+            }
+
+            try
+            {
+                ExecuteWithReconnectLocked(() =>
+                {
+                    if (width != _width || height != _height || _bufferIds[0] == 0)
+                    {
+                        _width = width;
+                        _height = height;
+                        PrimePersistentBuffersLocked(width, height);
+                    }
+
+                    PresentPixelsLocked(copy);
+                });
+                return true;
+            }
+            catch (IOException ex)
+            {
+#pragma warning disable CA1848
+                _logger.LogWarning(ex, "Wayland layer-shell frame presentation failed after reconnect.");
+#pragma warning restore CA1848
                 return false;
             }
-
-            unsafe
-            {
-                fixed (byte* srcPtr = bgraPixels[..byteCount])
-                {
-                    Buffer.MemoryCopy(srcPtr, (void*)_shmMap, (long)_shmMapLength, byteCount);
-                }
-            }
-
-            DrainIncomingEventsLocked();
-
-            uint previousBuffer = _hasBuffer ? _bufferId : 0;
-            uint poolId = AllocateIdLocked();
-            uint bufferId = AllocateIdLocked();
-
-            var writer = new WaylandMessageWriter();
-            writer.WriteUInt(poolId);
-            writer.WriteInt(byteCount);
-            SendLocked(writer.Build(ShmId, 0), _shmFd);
-
-            writer.WriteUInt(bufferId);
-            writer.WriteInt(0);
-            writer.WriteInt(width);
-            writer.WriteInt(height);
-            writer.WriteInt(width * 4);
-            writer.WriteUInt(FormatArgb8888);
-            SendLocked(writer.Build(poolId, 0), null);
-            SendSingleOpcodeLocked(poolId, 1);
-
-            _bufferId = bufferId;
-            _hasBuffer = true;
-            _width = width;
-            _height = height;
-
-            if (_visible)
-            {
-                AttachAndDamageLocked(writer, _bufferId, width, height);
-            }
-
-            CommitSurfaceLocked();
-
-            if (previousBuffer != 0)
-            {
-                SendSingleOpcodeLocked(previousBuffer, 0);
-            }
-
-            return true;
         }
     }
 
@@ -335,39 +337,99 @@ public sealed class WaylandLayerShellSurface : IDisposable
                 return;
             }
 
-            if (_hasBuffer && _socketFd >= 0)
-            {
-                try
-                {
-                    SendSingleOpcodeLocked(_bufferId, 0);
-                }
-                catch (IOException)
-                {
-                }
-
-                _hasBuffer = false;
-            }
-
             _disposed = true;
+            CloseConnectionLocked();
+        }
+    }
 
-            if (_shmMap != nint.Zero)
+    private void ExecuteWithReconnectLocked(Action action)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            if (_connectionLost || _socketFd < 0)
             {
-                _ = LinuxWaylandNative.munmap(_shmMap, _shmMapLength);
-                _shmMap = nint.Zero;
-                _shmMapLength = 0;
+                if (!ReconnectLocked())
+                {
+                    throw new IOException("Wayland: failed to reconnect to compositor.");
+                }
             }
 
-            if (_shmFd >= 0)
+            try
             {
-                _ = LinuxWaylandNative.close(_shmFd);
-                _shmFd = -1;
-            }
+                DrainIncomingEventsLocked();
+                if (_connectionLost)
+                {
+                    throw new IOException("Wayland: compositor closed layer surface.");
+                }
 
-            if (_socketFd >= 0)
-            {
-                _ = LinuxWaylandNative.close(_socketFd);
-                _socketFd = -1;
+                action();
+                return;
             }
+            catch (IOException) when (attempt == 0)
+            {
+                _connectionLost = true;
+            }
+        }
+    }
+
+    private bool ReconnectLocked()
+    {
+        CloseConnectionLocked();
+
+        string? path = ResolveWaylandSocketPath() ?? _socketPath;
+        if (string.IsNullOrEmpty(path) || !Path.Exists(path))
+        {
+            return false;
+        }
+
+        int fd = ConnectUnixSocket(path);
+        if (fd < 0)
+        {
+            return false;
+        }
+
+        _socketPath = path;
+        _socketFd = fd;
+        _receiveCount = 0;
+        _nextId = 9;
+        _connectionLost = false;
+
+        if (!InitializeLocked())
+        {
+            CloseConnectionLocked();
+            return false;
+        }
+
+#pragma warning disable CA1848
+        _logger.LogInformation("Wayland: reconnected zwlr_layer_shell_v1 LAYER_OVERLAY cleanly.");
+#pragma warning restore CA1848
+        return true;
+    }
+
+    private void CloseConnectionLocked()
+    {
+        _bufferIds[0] = 0;
+        _bufferIds[1] = 0;
+        _frameBytes = 0;
+        _activeSlot = 0;
+
+        if (_shmMap != nint.Zero)
+        {
+            _ = LinuxWaylandNative.munmap(_shmMap, _shmMapLength);
+            _shmMap = nint.Zero;
+            _shmMapLength = 0;
+        }
+
+        if (_shmFd >= 0)
+        {
+            _ = LinuxWaylandNative.close(_shmFd);
+            _shmFd = -1;
+        }
+
+        if (_socketFd >= 0)
+        {
+            _ = LinuxWaylandNative.close(_socketFd);
+            _socketFd = -1;
         }
     }
 
@@ -403,7 +465,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
         return fd;
     }
 
-    private bool Initialize()
+    private bool InitializeLocked()
     {
         var writer = new WaylandMessageWriter();
         writer.WriteUInt(RegistryId);
@@ -436,6 +498,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
             while (TryDequeueMessageLocked(out WaylandIncomingMessage msg))
             {
+                if (HandleCommonEventLocked(msg))
+                {
+                    if (_connectionLost)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
                 if (msg.ObjectId == RegistryId && msg.Opcode == 0)
                 {
                     int offset = 0;
@@ -517,10 +589,148 @@ public sealed class WaylandLayerShellSurface : IDisposable
         writer.WriteUInt(0);
         SendLocked(writer.Build(LayerSurfaceId, 4), null);
 
-        ApplyInputRegionLocked();
+        ApplyInputRegionLocked(_clickThrough);
         CommitSurfaceLocked();
 
-        return WaitForConfigureLocked();
+        if (!WaitForConfigureLocked())
+        {
+            return false;
+        }
+
+        PrimePersistentBuffersLocked(_width, _height);
+        return true;
+    }
+
+    private unsafe void PrimePersistentBuffersLocked(int width, int height)
+    {
+        int frameBytes = checked(width * height * 4);
+        int totalBytes = checked(frameBytes * 2);
+
+        if (_bufferIds[0] != 0)
+        {
+            SendSingleOpcodeLocked(_bufferIds[0], 0);
+            _bufferIds[0] = 0;
+        }
+
+        if (_bufferIds[1] != 0)
+        {
+            SendSingleOpcodeLocked(_bufferIds[1], 0);
+            _bufferIds[1] = 0;
+        }
+
+        if (_shmMap != nint.Zero)
+        {
+            _ = LinuxWaylandNative.munmap(_shmMap, _shmMapLength);
+            _shmMap = nint.Zero;
+            _shmMapLength = 0;
+        }
+
+        if (_shmFd >= 0)
+        {
+            _ = LinuxWaylandNative.close(_shmFd);
+            _shmFd = -1;
+        }
+
+        byte[] memfdName = "borderlands-echo-overlay\0"u8.ToArray();
+        int fd;
+        fixed (byte* namePtr = memfdName)
+        {
+            fd = LinuxWaylandNative.memfd_create(namePtr, LinuxWaylandNative.MFD_CLOEXEC);
+        }
+
+        if (fd < 0)
+        {
+            throw new IOException($"Wayland: memfd_create failed (errno={Marshal.GetLastPInvokeError()}).");
+        }
+
+        if (LinuxWaylandNative.ftruncate(fd, totalBytes) != 0)
+        {
+            _ = LinuxWaylandNative.close(fd);
+            throw new IOException($"Wayland: ftruncate failed (errno={Marshal.GetLastPInvokeError()}).");
+        }
+
+        nint mapped = LinuxWaylandNative.mmap(
+            nint.Zero,
+            (nuint)totalBytes,
+            LinuxWaylandNative.PROT_READ | LinuxWaylandNative.PROT_WRITE,
+            LinuxWaylandNative.MAP_SHARED,
+            fd,
+            0);
+        if (mapped == LinuxWaylandNative.MAP_FAILED)
+        {
+            _ = LinuxWaylandNative.close(fd);
+            throw new IOException($"Wayland: mmap failed (errno={Marshal.GetLastPInvokeError()}).");
+        }
+
+        _shmFd = fd;
+        _shmMap = mapped;
+        _shmMapLength = (nuint)totalBytes;
+        _frameBytes = frameBytes;
+        _activeSlot = 0;
+
+        uint poolId = AllocateIdLocked();
+        _bufferIds[0] = AllocateIdLocked();
+        _bufferIds[1] = AllocateIdLocked();
+
+        var writer = new WaylandMessageWriter();
+        writer.WriteUInt(poolId);
+        writer.WriteInt(totalBytes);
+        SendLocked(writer.Build(ShmId, 0), _shmFd);
+
+        CreateShmBufferLocked(writer, poolId, _bufferIds[0], 0, width, height);
+        CreateShmBufferLocked(writer, poolId, _bufferIds[1], frameBytes, width, height);
+
+        // Per Wayland wl_shm_pool spec, buffers remain valid after destroying the pool.
+        SendSingleOpcodeLocked(poolId, 1);
+    }
+
+    private void CreateShmBufferLocked(
+        WaylandMessageWriter writer,
+        uint poolId,
+        uint bufferId,
+        int offset,
+        int width,
+        int height)
+    {
+        writer.WriteUInt(bufferId);
+        writer.WriteInt(offset);
+        writer.WriteInt(width);
+        writer.WriteInt(height);
+        writer.WriteInt(width * 4);
+        writer.WriteUInt(FormatArgb8888);
+        SendLocked(writer.Build(poolId, 0), null);
+    }
+
+    private unsafe void PresentPixelsLocked(ReadOnlySpan<byte> bgra)
+    {
+        int nextSlot = 1 - _activeSlot;
+        long offset = (long)nextSlot * _frameBytes;
+        fixed (byte* srcPtr = bgra[.._frameBytes])
+        {
+            Buffer.MemoryCopy(srcPtr, (byte*)_shmMap + offset, _frameBytes, _frameBytes);
+        }
+
+        var writer = new WaylandMessageWriter();
+        AttachAndDamageLocked(writer, _bufferIds[nextSlot], _width, _height);
+        CommitSurfaceLocked();
+        _activeSlot = nextSlot;
+    }
+
+    private unsafe void PresentZeroFrameLocked()
+    {
+        if (_shmMap == nint.Zero || _bufferIds[0] == 0)
+        {
+            return;
+        }
+
+        int nextSlot = 1 - _activeSlot;
+        long offset = (long)nextSlot * _frameBytes;
+        new Span<byte>((byte*)_shmMap + offset, _frameBytes).Clear();
+
+        var writer = new WaylandMessageWriter();
+        AttachAndDamageLocked(writer, _bufferIds[nextSlot], _width, _height);
+        CommitSurfaceLocked();
+        _activeSlot = nextSlot;
     }
 
     private void BindGlobalLocked(WaylandMessageWriter writer, uint name, string iface, uint version, uint newId)
@@ -553,10 +763,10 @@ public sealed class WaylandLayerShellSurface : IDisposable
         SendLocked(writer.Build(LayerSurfaceId, 3), null);
     }
 
-    private void ApplyInputRegionLocked()
+    private void ApplyInputRegionLocked(bool clickThrough)
     {
         var writer = new WaylandMessageWriter();
-        if (_clickThrough)
+        if (clickThrough)
         {
             uint regionId = AllocateIdLocked();
             writer.WriteUInt(regionId);
@@ -595,6 +805,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
             while (TryDequeueMessageLocked(out WaylandIncomingMessage msg))
             {
+                if (HandleCommonEventLocked(msg))
+                {
+                    if (_connectionLost)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
                 if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 0)
                 {
                     int offset = 0;
@@ -612,6 +832,11 @@ public sealed class WaylandLayerShellSurface : IDisposable
         {
             while (TryDequeueMessageLocked(out WaylandIncomingMessage msg))
             {
+                if (HandleCommonEventLocked(msg))
+                {
+                    continue;
+                }
+
                 if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 0)
                 {
                     int offset = 0;
@@ -622,68 +847,38 @@ public sealed class WaylandLayerShellSurface : IDisposable
         }
     }
 
+    private bool HandleCommonEventLocked(WaylandIncomingMessage msg)
+    {
+        if (msg.ObjectId == DisplayId && msg.Opcode == 0)
+        {
+            int offset = 0;
+            uint targetId = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+            uint code = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+            string message = WaylandMessageReader.ReadString(msg.Payload, ref offset);
+#pragma warning disable CA1848
+            _logger.LogError("Wayland compositor protocol error on object {Obj} (code {Code}): {Message}", targetId, code, message);
+#pragma warning restore CA1848
+            _connectionLost = true;
+            return true;
+        }
+
+        if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 1)
+        {
+#pragma warning disable CA1848
+            _logger.LogInformation("Wayland: compositor closed zwlr_layer_surface_v1; will reconnect on next frame.");
+#pragma warning restore CA1848
+            _connectionLost = true;
+            return true;
+        }
+
+        return false;
+    }
+
     private void AckConfigureLocked(uint serial)
     {
         var writer = new WaylandMessageWriter();
         writer.WriteUInt(serial);
         SendLocked(writer.Build(LayerSurfaceId, 6), null);
-    }
-
-    private unsafe bool EnsureShmBufferLocked(int byteCount)
-    {
-        if (_shmFd >= 0 && _shmMap != nint.Zero && _shmMapLength == (nuint)byteCount)
-        {
-            return true;
-        }
-
-        if (_shmMap != nint.Zero)
-        {
-            _ = LinuxWaylandNative.munmap(_shmMap, _shmMapLength);
-            _shmMap = nint.Zero;
-            _shmMapLength = 0;
-        }
-
-        if (_shmFd >= 0)
-        {
-            _ = LinuxWaylandNative.close(_shmFd);
-            _shmFd = -1;
-        }
-
-        byte[] memfdName = "borderlands-echo-overlay\0"u8.ToArray();
-        int fd;
-        fixed (byte* namePtr = memfdName)
-        {
-            fd = LinuxWaylandNative.memfd_create(namePtr, LinuxWaylandNative.MFD_CLOEXEC);
-        }
-
-        if (fd < 0)
-        {
-            return false;
-        }
-
-        if (LinuxWaylandNative.ftruncate(fd, byteCount) != 0)
-        {
-            _ = LinuxWaylandNative.close(fd);
-            return false;
-        }
-
-        nint mapped = LinuxWaylandNative.mmap(
-            nint.Zero,
-            (nuint)byteCount,
-            LinuxWaylandNative.PROT_READ | LinuxWaylandNative.PROT_WRITE,
-            LinuxWaylandNative.MAP_SHARED,
-            fd,
-            0);
-        if (mapped == LinuxWaylandNative.MAP_FAILED)
-        {
-            _ = LinuxWaylandNative.close(fd);
-            return false;
-        }
-
-        _shmFd = fd;
-        _shmMap = mapped;
-        _shmMapLength = (nuint)byteCount;
-        return true;
     }
 
     private void AttachAndDamageLocked(WaylandMessageWriter writer, uint bufferId, int width, int height)
@@ -719,12 +914,19 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
         if (!LinuxWaylandNative.SendPacket(_socketFd, packet, attachedFd))
         {
-            throw new IOException($"Wayland: sendmsg failed (errno={Marshal.GetLastPInvokeError()}).");
+            int errno = Marshal.GetLastPInvokeError();
+            _connectionLost = true;
+            throw new IOException($"Wayland: sendmsg failed (errno={errno}).");
         }
     }
 
     private unsafe bool WaitReadable(int timeoutMs)
     {
+        if (_socketFd < 0)
+        {
+            return false;
+        }
+
         PollFd pfd = new()
         {
             Fd = _socketFd,
@@ -738,7 +940,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
     private unsafe bool ReadMoreLocked()
     {
         int available = _receiveBuffer.Length - _receiveCount;
-        if (available <= 0)
+        if (available <= 0 || _socketFd < 0)
         {
             return false;
         }
@@ -750,7 +952,13 @@ public sealed class WaylandLayerShellSurface : IDisposable
                 bufferPtr + _receiveCount,
                 (nuint)available,
                 LinuxWaylandNative.MSG_DONTWAIT);
-            if (received <= 0)
+            if (received == 0)
+            {
+                _connectionLost = true;
+                return false;
+            }
+
+            if (received < 0)
             {
                 return false;
             }
@@ -777,4 +985,3 @@ public sealed class WaylandLayerShellSurface : IDisposable
         return true;
     }
 }
-

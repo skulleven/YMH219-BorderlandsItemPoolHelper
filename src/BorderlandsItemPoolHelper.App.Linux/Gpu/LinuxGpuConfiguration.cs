@@ -204,7 +204,8 @@ public static class LinuxGpuConfiguration
 
         var options = new X11PlatformOptions
         {
-            UseDBusMenu = true,
+            UseDBusMenu = false,
+            UseDBusFilePicker = false,
         };
 
         options.RenderingMode = preference switch

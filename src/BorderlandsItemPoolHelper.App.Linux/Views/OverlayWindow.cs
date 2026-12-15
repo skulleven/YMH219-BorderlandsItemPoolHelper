@@ -24,7 +24,7 @@ public sealed record LinuxOverlayRow(
     int EnemyId,
     string ItemName,
     Rarity Rarity,
-    string EnemyName,
+    string EnemyDisplay,
     string ChanceDisplay,
     int Kills50,
     int Kills90,
@@ -32,16 +32,19 @@ public sealed record LinuxOverlayRow(
 
 public sealed class OverlayWindow : Window
 {
-    private const int OverlayWidth = 420;
-    private const int OverlayHeight = 540;
+    private const int OverlayWidth = 460;
+    private const int OverlayHeight = 520;
     private const int DefaultMargin = 24;
 
     private static readonly IBrush PanelBackground = new SolidColorBrush(Color.Parse("#183242"));
     private static readonly IBrush PanelBorder = new SolidColorBrush(Color.Parse("#0B161E"));
     private static readonly IBrush BevelBorder = new SolidColorBrush(Color.Parse("#63C5E8"));
+    private static readonly IBrush HeaderRailBg = new SolidColorBrush(Color.Parse("#122633"));
+    private static readonly IBrush RowHighlightBg = new SolidColorBrush(Color.Parse("#1E3D50"));
     private static readonly IBrush YellowActive = new SolidColorBrush(Color.Parse("#FFCC00"));
     private static readonly IBrush YellowInactive = new SolidColorBrush(Color.Parse("#D4BC19"));
     private static readonly IBrush DeepText = new SolidColorBrush(Color.Parse("#101820"));
+    private static readonly IBrush MutedCyan = new SolidColorBrush(Color.Parse("#B8D8E8"));
 
     private readonly IDropRepository _repository;
     private readonly ILocationProvider _locationProvider;
@@ -66,6 +69,8 @@ public sealed class OverlayWindow : Window
         _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
+        CurrentMapCode = _locationProvider.CurrentMapCode;
+
         Title = "ECHO-net Overlay";
         SystemDecorations = SystemDecorations.None;
         CanResize = false;
@@ -76,7 +81,7 @@ public sealed class OverlayWindow : Window
 
         _headerText = CreateHeaderText();
         _lockBadge = CreateBadgeText();
-        _locationText = CreateLocationText();
+        _locationText = CreateLocationText(CurrentMapCode, _locationProvider.Status);
         _itemsControl = CreateItemsControl();
         _rootLayout = BuildLayout();
         Content = _rootLayout;
@@ -171,7 +176,7 @@ public sealed class OverlayWindow : Window
         _headerText.Text = enabled ? "[LOCKED]" : "[DRAG]";
         Cursor = enabled ? new Cursor(StandardCursorType.Arrow) : new Cursor(StandardCursorType.SizeAll);
 
-        if (_layerShell is not null)
+        if (_layerShell is not null && _overlayVisible)
         {
             PresentToLayerShell();
         }
@@ -195,12 +200,13 @@ public sealed class OverlayWindow : Window
 
     public async Task RefreshAsync(CancellationToken ct)
     {
+        string? mapCode = CurrentMapCode ?? _locationProvider.CurrentMapCode;
         IReadOnlyList<DropEntry> huntDrops = await _repository.GetActiveHuntDropsAsync(ct).ConfigureAwait(false);
         IReadOnlyList<DropEntry> mapDrops = Array.Empty<DropEntry>();
-        if (!string.IsNullOrEmpty(CurrentMapCode))
+        if (!string.IsNullOrEmpty(mapCode))
         {
             mapDrops = await _repository
-                .GetDropsForMapAsync(CurrentMapCode, Rarity.Legendary, ct)
+                .GetDropsForMapAsync(mapCode, Rarity.Legendary, ct)
                 .ConfigureAwait(false);
         }
 
@@ -208,6 +214,11 @@ public sealed class OverlayWindow : Window
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            CurrentMapCode = mapCode;
+            _locationText.Text = string.IsNullOrEmpty(mapCode)
+                ? $"HOOK: {_locationProvider.Status}"
+                : $"MAP: {mapCode}";
+
             _rows.Clear();
             foreach (LinuxOverlayRow row in combined)
             {
@@ -242,6 +253,7 @@ public sealed class OverlayWindow : Window
             var size = new Size(OverlayWidth, OverlayHeight);
             _rootLayout.Measure(size);
             _rootLayout.Arrange(new Rect(size));
+            _rootLayout.UpdateLayout();
 
             using var rtb = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
             rtb.Render(_rootLayout);
@@ -292,18 +304,17 @@ public sealed class OverlayWindow : Window
 
     private static LinuxOverlayRow ToRow(DropEntry entry, bool isInCurrentLocation)
     {
-        string baseChance = FormatChance(entry);
-        string chanceDisplay = isInCurrentLocation
-            ? baseChance
-            : $"(Go to: {entry.LocationName}) {baseChance}";
+        string enemyDisplay = isInCurrentLocation
+            ? entry.EnemyName
+            : $"{entry.EnemyName} ({entry.LocationName})";
 
         return new LinuxOverlayRow(
             entry.ItemId,
             entry.EnemyId,
             entry.ItemName,
             entry.Rarity,
-            entry.EnemyName,
-            chanceDisplay,
+            enemyDisplay,
+            FormatChance(entry),
             DropMath.KillsForConfidence(entry.ItemDropChance, 0.5),
             DropMath.KillsForConfidence(entry.ItemDropChance, 0.9),
             isInCurrentLocation);
@@ -322,12 +333,21 @@ public sealed class OverlayWindow : Window
 
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("48,*"),
+            ColumnDefinitions = new ColumnDefinitions("42,*"),
         };
         Grid.SetColumn(rail, 0);
         Grid.SetColumn(mainPanel, 1);
         grid.Children.Add(rail);
         grid.Children.Add(mainPanel);
+
+        var bevel = new Border
+        {
+            BorderBrush = BevelBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(4),
+            Child = grid,
+        };
 
         return new Border
         {
@@ -344,8 +364,8 @@ public sealed class OverlayWindow : Window
             BorderBrush = PanelBorder,
             BorderThickness = new Thickness(2),
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8),
-            Child = grid,
+            Padding = new Thickness(4),
+            Child = bevel,
         };
     }
 
@@ -357,41 +377,41 @@ public sealed class OverlayWindow : Window
             Foreground = DeepText,
             Background = YellowActive,
             FontWeight = FontWeight.Bold,
-            FontSize = 12,
-            Padding = new Thickness(4, 2),
-            HorizontalAlignment = HorizontalAlignment.Center,
+            FontSize = 11,
+            Padding = new Thickness(3, 2),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             TextAlignment = TextAlignment.Center,
         };
 
         var stack = new StackPanel
         {
-            Spacing = 8,
+            Spacing = 6,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
         stack.Children.Add(top);
-        stack.Children.Add(new Border { Height = 4 });
         stack.Children.Add(_lockBadge);
 
         return new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#122633")),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(4, 8),
+            Background = HeaderRailBg,
+            BorderBrush = BevelBorder,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            CornerRadius = new CornerRadius(3, 0, 0, 3),
+            Padding = new Thickness(3, 6),
             Child = stack,
         };
     }
 
     private Control BuildMainPanel()
     {
-        var header = new Border
+        var topBar = new Border
         {
-            Background = PanelBackground,
+            Background = HeaderRailBg,
             BorderBrush = BevelBorder,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(6),
-            Child = new StackPanel
+            Padding = new Thickness(6, 5),
+            Child = new DockPanel
             {
-                Spacing = 2,
                 Children =
                 {
                     _headerText,
@@ -399,21 +419,54 @@ public sealed class OverlayWindow : Window
                 },
             },
         };
+        DockPanel.SetDock(_headerText, Dock.Left);
+        topBar.PointerPressed += OnHeaderPointerPressed;
 
-        header.PointerPressed += OnHeaderPointerPressed;
+        Control columnHeaders = BuildColumnHeaderRow();
 
         var scroll = new ScrollViewer
         {
             Content = _itemsControl,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Margin = new Thickness(0, 6, 0, 0),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Background = PanelBackground,
         };
 
-        var dock = new DockPanel();
-        DockPanel.SetDock(header, Dock.Top);
-        dock.Children.Add(header);
+        var dock = new DockPanel { Background = PanelBackground };
+        DockPanel.SetDock(topBar, Dock.Top);
+        DockPanel.SetDock(columnHeaders, Dock.Top);
+        dock.Children.Add(topBar);
+        dock.Children.Add(columnHeaders);
         dock.Children.Add(scroll);
         return dock;
+    }
+
+    private static Control BuildColumnHeaderRow()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,116,56,34,34") };
+        string[] labels = ["ITEM", "ENEMY", "CHANCE", "50%", "90%"];
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var tb = new TextBlock
+            {
+                Text = labels[i],
+                Foreground = BevelBorder,
+                FontWeight = FontWeight.Bold,
+                FontSize = 10,
+                HorizontalAlignment = i < 2 ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+            };
+            Grid.SetColumn(tb, i);
+            grid.Children.Add(tb);
+        }
+
+        return new Border
+        {
+            Background = HeaderRailBg,
+            BorderBrush = PanelBorder,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(6, 3),
+            Child = grid,
+        };
     }
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -440,14 +493,17 @@ public sealed class OverlayWindow : Window
         Text = "[LOCKED]",
         Foreground = YellowActive,
         FontWeight = FontWeight.Bold,
-        FontSize = 13,
+        FontSize = 11,
+        Margin = new Thickness(0, 0, 8, 0),
     };
 
-    private static TextBlock CreateLocationText() => new()
+    private static TextBlock CreateLocationText(string? mapCode, GameHookStatus status) => new()
     {
-        Text = "ECHO-net idle (waiting for Proton BL2)",
-        Foreground = new SolidColorBrush(Color.Parse("#63C5E8")),
+        Text = string.IsNullOrEmpty(mapCode) ? $"HOOK: {status}" : $"MAP: {mapCode}",
+        Foreground = BevelBorder,
+        FontWeight = FontWeight.SemiBold,
         FontSize = 11,
+        TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
     private static TextBlock CreateBadgeText() => new()
@@ -456,8 +512,9 @@ public sealed class OverlayWindow : Window
         Foreground = DeepText,
         Background = YellowActive,
         FontWeight = FontWeight.Bold,
-        FontSize = 10,
-        Padding = new Thickness(2, 1),
+        FontSize = 9,
+        Padding = new Thickness(2, 2),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
         TextAlignment = TextAlignment.Center,
     };
 
@@ -475,44 +532,45 @@ public sealed class OverlayWindow : Window
         }
 
         FontWeight weight = row.IsInCurrentLocation ? FontWeight.Bold : FontWeight.Normal;
-        var rarityBrush = new SolidColorBrush(RarityColor(row.Rarity));
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,116,56,34,34") };
 
-        var content = new StackPanel { Spacing = 1 };
-        content.Children.Add(new TextBlock
-        {
-            Text = row.ItemName,
-            Foreground = rarityBrush,
-            FontWeight = weight,
-            FontSize = 12,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = row.EnemyName,
-            Foreground = new SolidColorBrush(Color.Parse("#63C5E8")),
-            FontWeight = weight,
-            FontSize = 11,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = row.ChanceDisplay,
-            Foreground = new SolidColorBrush(Color.Parse("#B8D8E8")),
-            FontSize = 10,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = $"50%: {row.Kills50} kills   90%: {row.Kills90} kills",
-            Foreground = new SolidColorBrush(Color.Parse("#7FA9BD")),
-            FontSize = 10,
-        });
+        AddCell(grid, 0, row.ItemName, new SolidColorBrush(RarityColor(row.Rarity)), weight, HorizontalAlignment.Left);
+        AddCell(grid, 1, row.EnemyDisplay, BevelBorder, weight, HorizontalAlignment.Left);
+        AddCell(grid, 2, row.ChanceDisplay, MutedCyan, weight, HorizontalAlignment.Right);
+        AddCell(grid, 3, row.Kills50.ToString(CultureInfo.InvariantCulture), MutedCyan, weight, HorizontalAlignment.Right);
+        AddCell(grid, 4, row.Kills90.ToString(CultureInfo.InvariantCulture), MutedCyan, weight, HorizontalAlignment.Right);
 
         return new Border
         {
-            Background = new SolidColorBrush(Color.Parse(row.IsInCurrentLocation ? "#1E3D50" : "#122633")),
+            Background = row.IsInCurrentLocation ? RowHighlightBg : HeaderRailBg,
             BorderBrush = PanelBorder,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(6, 4),
-            Child = content,
+            Padding = new Thickness(6, 3),
+            Child = grid,
         };
+    }
+
+    private static void AddCell(
+        Grid grid,
+        int column,
+        string text,
+        IBrush foreground,
+        FontWeight weight,
+        HorizontalAlignment alignment)
+    {
+        var tb = new TextBlock
+        {
+            Text = text,
+            Foreground = foreground,
+            FontWeight = weight,
+            FontSize = 10,
+            HorizontalAlignment = alignment,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = column < 4 ? new Thickness(0, 0, 4, 0) : default,
+        };
+        Grid.SetColumn(tb, column);
+        grid.Children.Add(tb);
     }
 
     internal static Color RarityColor(Rarity rarity) => rarity switch
@@ -533,31 +591,17 @@ public sealed class OverlayWindow : Window
     private void OnLocationChanged(object? sender, GameLocation location)
     {
         CurrentMapCode = location.MapCode;
-        UpdateLocationText();
         _ = RefreshSafeAsync();
     }
 
     private void OnStatusChanged(object? sender, GameHookStatus status)
     {
-        Dispatcher.UIThread.Post(() =>
+        if (status is GameHookStatus.ProcessExited or GameHookStatus.WaitingForProcess)
         {
-            string map = string.IsNullOrEmpty(CurrentMapCode) ? status.ToString() : CurrentMapCode;
-            _locationText.Text = $"MAP: {map}";
-            if (_layerShell is not null && _overlayVisible)
-            {
-                PresentToLayerShell();
-            }
-        });
-        _ = RefreshSafeAsync();
-    }
+            CurrentMapCode = null;
+        }
 
-    private void UpdateLocationText()
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            string map = string.IsNullOrEmpty(CurrentMapCode) ? "unknown" : CurrentMapCode;
-            _locationText.Text = $"MAP: {map}";
-        });
+        _ = RefreshSafeAsync();
     }
 
     private async Task RefreshSafeAsync()

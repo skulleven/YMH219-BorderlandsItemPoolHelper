@@ -1,12 +1,37 @@
-﻿/.gemini
-/.agents
-/.vs
-/obj
-/src/BorderlandsItemPoolHelper.App/bin/Debug/net10.0-windows
-/src/BorderlandsItemPoolHelper.App/obj
-/src/BorderlandsItemPoolHelper.Core/bin/Debug/net10.0
-/src/BorderlandsItemPoolHelper.Core/obj
-/src/BorderlandsItemPoolHelper.Data/bin/Debug/net10.0
-/src/BorderlandsItemPoolHelper.Data/obj
-/src/BorderlandsItemPoolHelper.GameHook/bin/Debug/net10.0-windows
-/src/BorderlandsItemPoolHelper.GameHook/obj
+﻿# Agent & IDE directories
+/.gemini/
+/.agents/
+/.vs/
+/.vscode/
+/.idea/
+
+# Build outputs (all projects & configurations)
+**/bin/
+**/obj/
+**/out/
+**/publish/
+**/TestResults/
+**/BenchmarkDotNet.Artifacts/
+
+# User-specific & temporary files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local SQLite databases & secrets
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+appsettings.Development.json
+secrets.json

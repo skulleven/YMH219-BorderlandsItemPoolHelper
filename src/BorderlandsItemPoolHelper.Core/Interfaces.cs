@@ -14,6 +14,7 @@ public interface ILocationProvider : IAsyncDisposable
     event EventHandler<GameLocation>? LocationChanged;
     event EventHandler<GameHookStatus>? StatusChanged;
     GameHookStatus Status { get; }
+    string? CurrentMapCode { get; }
     Task StartAsync(CancellationToken ct);
 }
 

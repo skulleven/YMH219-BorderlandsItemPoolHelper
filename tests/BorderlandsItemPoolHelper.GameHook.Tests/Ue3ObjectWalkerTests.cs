@@ -109,6 +109,30 @@ public sealed class Ue3ObjectWalkerTests
     }
 
     [Fact]
+    public void FindPersistentMapCode_MultipleMapsInGObjects_ReturnsNewestMap()
+    {
+        using var memory = BuildStandardMemory("Grass_Lynchwood_P");
+
+        uint newMapNameAddr = NamePoolStart + (5 * 64);
+        memory.WriteUInt32((nint)(NameArrayAddr + (5 * 4)), newMapNameAddr);
+        memory.WriteAsciiZ((nint)newMapNameAddr + 16, "Sanctuary_P");
+        memory.WriteInt32((nint)(GNamesTArrayAddr + 4), 6);
+
+        uint levelClassAddr = ObjectPoolStart + 0x100;
+        var newOuterAddr = (nint)(ObjectPoolStart + 0x700);
+        var newLevelAddr = (nint)(ObjectPoolStart + 0x800);
+        WriteObject(memory, newOuterAddr, nameIndex: 5, classAddr: 0, outerAddr: 0);
+        WriteObject(memory, newLevelAddr, nameIndex: 2, classAddr: (nint)levelClassAddr, outerAddr: newOuterAddr);
+
+        memory.WriteUInt32((nint)(ObjectArrayAddr + (2 * 4)), (uint)newLevelAddr);
+        memory.WriteInt32((nint)(GObjectsTArrayAddr + 4), 3);
+
+        var walker = new Ue3ObjectWalker(memory, new GameHookOptions());
+
+        Assert.Equal("Sanctuary_P", walker.FindPersistentMapCode());
+    }
+
+    [Fact]
     public void NormalizeProcessName_StripsExeSuffixAndRejectsEmpty()
     {
         Assert.Equal("Borderlands2", Win32ProcessLocator.NormalizeProcessName("Borderlands2"));
