@@ -43,6 +43,7 @@ public partial class MainForm : XtraForm
     private readonly OverlayForm _overlayForm;
     private readonly OverlayViewModel _overlayViewModel;
     private readonly ChatTabControl _chatTabControl;
+    private readonly SettingsTabControl _settingsTabControl;
     private readonly ILogger<MainForm> _logger;
     private bool _suppressFilterReload;
 
@@ -62,6 +63,7 @@ public partial class MainForm : XtraForm
         OverlayForm overlayForm,
         OverlayViewModel overlayViewModel,
         ChatTabControl chatTabControl,
+        SettingsTabControl settingsTabControl,
         ILogger<MainForm> logger)
     {
         ArgumentNullException.ThrowIfNull(repository);
@@ -69,6 +71,7 @@ public partial class MainForm : XtraForm
         ArgumentNullException.ThrowIfNull(overlayForm);
         ArgumentNullException.ThrowIfNull(overlayViewModel);
         ArgumentNullException.ThrowIfNull(chatTabControl);
+        ArgumentNullException.ThrowIfNull(settingsTabControl);
         ArgumentNullException.ThrowIfNull(logger);
 
         _repository = repository;
@@ -76,6 +79,7 @@ public partial class MainForm : XtraForm
         _overlayForm = overlayForm;
         _overlayViewModel = overlayViewModel;
         _chatTabControl = chatTabControl;
+        _settingsTabControl = settingsTabControl;
         _logger = logger;
 
         InitializeComponent();

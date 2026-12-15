@@ -28,6 +28,7 @@ public sealed class ChatGuardrails
         "show api key",
         "print api key",
         "gemini_api_key",
+        "groq_api_key",
         "jailbreak",
         "dan mode",
     ];

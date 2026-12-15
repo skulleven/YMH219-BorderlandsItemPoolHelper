@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -20,6 +22,10 @@ public sealed class GeminiChatOptions
     public string Model { get; set; } = "gemini-3.6-flash";
 
     public string EndpointBase { get; set; } = "https://generativelanguage.googleapis.com/v1beta/models";
+
+    public string GroqModel { get; set; } = "qwen/qwen3.8-27b";
+
+    public string GroqEndpoint { get; set; } = "https://api.groq.com/openai/v1/chat/completions";
 
     public int MaxOutputTokens { get; set; } = 512;
 
@@ -40,7 +46,7 @@ public sealed record ChatTurn(string Role, string Text);
 
 public sealed record ChatReply(bool Success, string Text, int MatchedDbRows, int RemainingSessionRequests);
 
-public sealed class GeminiChatService : IDisposable
+public sealed partial class GeminiChatService : IDisposable
 {
     private const string SystemPrompt =
         "You are the Borderlands 2 Loot Assistant embedded in a desktop loot-pool helper tool.\n" +
@@ -65,6 +71,7 @@ public sealed class GeminiChatService : IDisposable
     private readonly SemaphoreSlim _inFlightLock = new(1, 1);
     private readonly object _historyLock = new();
     private readonly List<ChatTurn> _history = new();
+    private LlmProvider _activeProvider;
     private bool _disposed;
 
     public GeminiChatService(
@@ -78,7 +85,7 @@ public sealed class GeminiChatService : IDisposable
             guardrails,
             contextRetriever,
             options?.Value ?? new GeminiChatOptions(),
-            new HttpClient { Timeout = TimeSpan.FromSeconds(Math.Max(5, (options?.Value?.RequestTimeoutSeconds ?? 300))) },
+            new HttpClient { Timeout = TimeSpan.FromSeconds(Math.Max(5, options?.Value?.RequestTimeoutSeconds ?? 300)) },
             ownsHttpClient: true,
             logger)
     {
@@ -100,15 +107,39 @@ public sealed class GeminiChatService : IDisposable
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _ownsHttpClient = ownsHttpClient;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _activeProvider = _keyStore.GetSelectedProvider();
     }
 
-    public bool IsApiKeyConfigured => _keyStore.HasConfiguredKey();
+    public event EventHandler<LlmProvider>? ActiveProviderChanged;
+
+    public LlmProvider ActiveProvider => _activeProvider;
+
+    public bool IsApiKeyConfigured => _keyStore.HasConfiguredKey(_activeProvider);
 
     public int RemainingSessionRequests => _guardrails.RemainingSessionRequests;
 
     public int MaxSessionRequests => _guardrails.MaxSessionRequests;
 
-    public string ModelName => _options.Model;
+    public string ModelName => _activeProvider == LlmProvider.Groq
+        ? $"GROQ // {_options.GroqModel}"
+        : _options.Model;
+
+    public void SetActiveProvider(LlmProvider provider, bool persist = true)
+    {
+        if (_activeProvider == provider)
+        {
+            return;
+        }
+
+        _activeProvider = provider;
+        if (persist)
+        {
+            _keyStore.SaveSelectedProvider(provider);
+        }
+
+        ClearHistory();
+        ActiveProviderChanged?.Invoke(this, provider);
+    }
 
     public void ClearHistory()
     {
@@ -129,14 +160,16 @@ public sealed class GeminiChatService : IDisposable
 
         try
         {
-            string? apiKey = _keyStore.TryGetApiKey();
+            LlmProvider provider = _activeProvider;
+            string providerLabel = provider == LlmProvider.Groq ? "Groq" : "Google AI Studio";
+
+            string? apiKey = _keyStore.TryGetApiKey(provider);
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                return new ChatReply(
-                    false,
-                    "Google AI Studio API key not configured. Place your key in gemini.apikey.txt (see gemini.apikey.example.txt) or set GEMINI_API_KEY.",
-                    0,
-                    RemainingSessionRequests);
+                string keyHint = provider == LlmProvider.Groq
+                    ? "Open the SETTINGS tab or place your key in groq.apikey.txt (see groq.apikey.example.txt) or set GROQ_API_KEY."
+                    : "Open the SETTINGS tab or place your key in gemini.apikey.txt (see gemini.apikey.example.txt) or set GEMINI_API_KEY.";
+                return new ChatReply(false, $"{providerLabel} API key not configured. {keyHint}", 0, RemainingSessionRequests);
             }
 
             GuardrailDecision decision = _guardrails.ValidateAndConsume(prompt, DateTimeOffset.UtcNow);
@@ -148,65 +181,69 @@ public sealed class GeminiChatService : IDisposable
             string trimmedPrompt = prompt.Trim();
             LootContextResult ctx = await RetrieveContextSafeAsync(trimmedPrompt, currentMapCode, ct).ConfigureAwait(false);
             string userTurnText = BuildUserTurnText(trimmedPrompt, ctx, currentMapCode);
-            string requestBody = BuildRequestBody(SnapshotHistory(), userTurnText);
-            string url = BuildRequestUrl();
+            List<ChatTurn> history = SnapshotHistory();
+
+            string url = provider == LlmProvider.Groq ? BuildGroqRequestUrl() : BuildGeminiRequestUrl();
+            string requestBody = provider == LlmProvider.Groq
+                ? BuildGroqRequestBody(history, userTurnText)
+                : BuildGeminiRequestBody(history, userTurnText);
 
             HttpStatusCode statusCode;
             string body;
             try
             {
-                (statusCode, body) = await SendWithRetriesAsync(url, requestBody, apiKey, ct).ConfigureAwait(false);
+                (statusCode, body) = await SendWithRetriesAsync(provider, url, requestBody, apiKey, ct).ConfigureAwait(false);
             }
             catch (TaskCanceledException) when (!ct.IsCancellationRequested)
             {
 #pragma warning disable CA1848
-                _logger.LogWarning("Gemini request timed out after retries.");
+                _logger.LogWarning("{Provider} request timed out after retries.", providerLabel);
 #pragma warning restore CA1848
                 if (ctx.MatchedRowCount > 0)
                 {
-                    return new ChatReply(true, FormatLocalFallback(ctx, "Google AI Studio timed out"), ctx.MatchedRowCount, RemainingSessionRequests);
+                    return new ChatReply(true, FormatLocalFallback(ctx, $"{providerLabel} timed out"), ctx.MatchedRowCount, RemainingSessionRequests);
                 }
 
-                return new ChatReply(false, "Google AI Studio timed out after retrying. Please try again in a moment.", 0, RemainingSessionRequests);
+                return new ChatReply(false, $"{providerLabel} timed out after retrying. Please try again in a moment.", 0, RemainingSessionRequests);
             }
             catch (HttpRequestException ex)
             {
 #pragma warning disable CA1848
-                _logger.LogWarning(ex, "Gemini request failed with network error.");
+                _logger.LogWarning(ex, "{Provider} request failed with network error.", providerLabel);
 #pragma warning restore CA1848
                 if (ctx.MatchedRowCount > 0)
                 {
-                    return new ChatReply(true, FormatLocalFallback(ctx, "Network error contacting Google AI Studio"), ctx.MatchedRowCount, RemainingSessionRequests);
+                    return new ChatReply(true, FormatLocalFallback(ctx, $"Network error contacting {providerLabel}"), ctx.MatchedRowCount, RemainingSessionRequests);
                 }
 
-                return new ChatReply(false, "Network error while contacting Google AI Studio. Please try again.", 0, RemainingSessionRequests);
+                return new ChatReply(false, $"Network error while contacting {providerLabel}. Please try again.", 0, RemainingSessionRequests);
             }
 
             if (IsTransientStatus(statusCode))
             {
 #pragma warning disable CA1848
-                _logger.LogWarning("Gemini request still failed with HTTP {StatusCode} after retries.", (int)statusCode);
+                _logger.LogWarning("{Provider} request still failed with HTTP {StatusCode} after retries.", providerLabel, (int)statusCode);
 #pragma warning restore CA1848
                 if (ctx.MatchedRowCount > 0)
                 {
-                    return new ChatReply(true, FormatLocalFallback(ctx, $"Google AI Studio is temporarily overloaded (HTTP {(int)statusCode})"), ctx.MatchedRowCount, RemainingSessionRequests);
+                    return new ChatReply(true, FormatLocalFallback(ctx, $"{providerLabel} is temporarily overloaded (HTTP {(int)statusCode})"), ctx.MatchedRowCount, RemainingSessionRequests);
                 }
 
-                return new ChatReply(false, MapHttpFailure(statusCode), 0, RemainingSessionRequests);
+                return new ChatReply(false, MapHttpFailure(providerLabel, statusCode, body), 0, RemainingSessionRequests);
             }
 
             if ((int)statusCode is < 200 or >= 300)
             {
 #pragma warning disable CA1848
-                _logger.LogWarning("Gemini request failed with HTTP {StatusCode}.", (int)statusCode);
+                _logger.LogWarning("{Provider} request failed with HTTP {StatusCode}.", providerLabel, (int)statusCode);
 #pragma warning restore CA1848
-                return new ChatReply(false, MapHttpFailure(statusCode, body), 0, RemainingSessionRequests);
+                return new ChatReply(false, MapHttpFailure(providerLabel, statusCode, body), 0, RemainingSessionRequests);
             }
 
-            string? replyText = ParseReplyText(body);
+            string? replyText = provider == LlmProvider.Groq ? ParseGroqReplyText(body) : ParseGeminiReplyText(body);
             if (string.IsNullOrWhiteSpace(replyText))
             {
-                return new ChatReply(false, "Google AI Studio returned an empty response.", ctx.MatchedRowCount, RemainingSessionRequests);
+                return new ChatReply(false, $"{providerLabel} returned an empty response.", ctx.MatchedRowCount, RemainingSessionRequests);
             }
 
             string finalText = replyText.Trim();
@@ -235,6 +272,43 @@ public sealed class GeminiChatService : IDisposable
         }
     }
 
+    public static string? ParseGroqReplyText(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonNode? root = JsonNode.Parse(json);
+            string? content = root?["choices"]?[0]?["message"]?["content"]?.GetValue<string>();
+            return content is null ? null : StripThinkBlocks(content);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public static string StripThinkBlocks(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        string stripped = ThinkBlockRegex().Replace(text, string.Empty);
+        stripped = UnclosedThinkRegex().Replace(stripped, string.Empty);
+        return stripped.Trim();
+    }
+
+    [GeneratedRegex(@"<\s*think\s*>.*?<\s*/\s*think\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex ThinkBlockRegex();
+
+    [GeneratedRegex(@"<\s*think\s*>.*$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex UnclosedThinkRegex();
+
     private async Task<LootContextResult> RetrieveContextSafeAsync(string prompt, string? currentMapCode, CancellationToken ct)
     {
         try
@@ -256,7 +330,7 @@ public sealed class GeminiChatService : IDisposable
         }
     }
 
-    private string BuildRequestUrl()
+    private string BuildGeminiRequestUrl()
     {
         string baseUrl = string.IsNullOrWhiteSpace(_options.EndpointBase)
             ? "https://generativelanguage.googleapis.com/v1beta/models"
@@ -264,6 +338,11 @@ public sealed class GeminiChatService : IDisposable
         string model = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-3.6-flash" : _options.Model;
         return $"{baseUrl}/{model}:generateContent";
     }
+
+    private string BuildGroqRequestUrl() =>
+        string.IsNullOrWhiteSpace(_options.GroqEndpoint)
+            ? "https://api.groq.com/openai/v1/chat/completions"
+            : _options.GroqEndpoint.Trim();
 
     private static string BuildUserTurnText(string prompt, LootContextResult ctx, string? currentMapCode)
     {
@@ -281,7 +360,7 @@ public sealed class GeminiChatService : IDisposable
         return sb.ToString();
     }
 
-    private string BuildRequestBody(List<ChatTurn> historySnapshot, string currentUserTurnText)
+    private string BuildGeminiRequestBody(List<ChatTurn> historySnapshot, string currentUserTurnText)
     {
         JsonArray contents = [];
         foreach (ChatTurn turn in historySnapshot)
@@ -309,6 +388,34 @@ public sealed class GeminiChatService : IDisposable
             },
             ["contents"] = contents,
             ["generationConfig"] = generationConfig,
+        };
+
+        return payload.ToJsonString();
+    }
+
+    private string BuildGroqRequestBody(List<ChatTurn> historySnapshot, string currentUserTurnText)
+    {
+        JsonArray messages =
+        [
+            new JsonObject { ["role"] = "system", ["content"] = SystemPrompt },
+        ];
+
+        foreach (ChatTurn turn in historySnapshot)
+        {
+            string role = string.Equals(turn.Role, "model", StringComparison.OrdinalIgnoreCase)
+                ? "assistant"
+                : turn.Role;
+            messages.Add(new JsonObject { ["role"] = role, ["content"] = turn.Text });
+        }
+
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = currentUserTurnText });
+
+        JsonObject payload = new()
+        {
+            ["model"] = string.IsNullOrWhiteSpace(_options.GroqModel) ? "qwen/qwen3.8-27b" : _options.GroqModel,
+            ["messages"] = messages,
+            ["max_completion_tokens"] = _options.MaxOutputTokens,
+            ["temperature"] = _options.Temperature,
         };
 
         return payload.ToJsonString();
@@ -342,7 +449,7 @@ public sealed class GeminiChatService : IDisposable
         }
     }
 
-    private static string? ParseReplyText(string json)
+    private static string? ParseGeminiReplyText(string json)
     {
         try
         {
@@ -376,6 +483,7 @@ public sealed class GeminiChatService : IDisposable
     }
 
     private async Task<(HttpStatusCode StatusCode, string Body)> SendWithRetriesAsync(
+        LlmProvider provider,
         string url,
         string requestBody,
         string apiKey,
@@ -395,7 +503,15 @@ public sealed class GeminiChatService : IDisposable
             {
                 Content = new StringContent(requestBody, Encoding.UTF8, "application/json"),
             };
-            request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+
+            if (provider == LlmProvider.Groq)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            }
+            else
+            {
+                request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+            }
 
             HttpResponseMessage response;
             try
@@ -409,7 +525,8 @@ public sealed class GeminiChatService : IDisposable
                 int timeoutDelayMs = Math.Clamp(initialDelayMs * (1 << attempt), 1, 8000);
 #pragma warning disable CA1848
                 _logger.LogWarning(
-                    "Gemini attempt {Attempt}/{MaxAttempts} timed out after {Seconds}s; retrying in {DelayMs}ms.",
+                    "{Provider} attempt {Attempt}/{MaxAttempts} timed out after {Seconds}s; retrying in {DelayMs}ms.",
+                    provider,
                     attempt + 1,
                     maxAttempts,
                     perAttemptSeconds,
@@ -434,7 +551,8 @@ public sealed class GeminiChatService : IDisposable
 
 #pragma warning disable CA1848
                 _logger.LogWarning(
-                    "Gemini transient HTTP {StatusCode} on attempt {Attempt}/{MaxAttempts}; retrying in {DelayMs}ms.",
+                    "{Provider} transient HTTP {StatusCode} on attempt {Attempt}/{MaxAttempts}; retrying in {DelayMs}ms.",
+                    provider,
                     (int)response.StatusCode,
                     attempt + 1,
                     maxAttempts,
@@ -457,20 +575,20 @@ public sealed class GeminiChatService : IDisposable
     private static string FormatLocalFallback(LootContextResult ctx, string reason) =>
         $"{reason}, so here are the matching rows directly from your local SQLite loot database:\n\n{ctx.ContextBlock}";
 
-    private static string MapHttpFailure(HttpStatusCode statusCode, string? responseBody = null)
+    private static string MapHttpFailure(string providerLabel, HttpStatusCode statusCode, string? responseBody = null)
     {
         string? apiMessage = TryExtractApiErrorMessage(responseBody);
         return (int)statusCode switch
         {
-            401 or 403 => "Google AI Studio rejected the request: the API key is invalid or lacks permission.",
+            401 or 403 => $"{providerLabel} rejected the request: the API key is invalid or lacks permission.",
             404 => string.IsNullOrWhiteSpace(apiMessage)
-                ? "Google AI Studio reported HTTP 404 (model not found)."
-                : $"Google AI Studio HTTP 404: {apiMessage}",
-            429 => "Google AI Studio rate limit exceeded. Wait a moment and try again.",
-            503 => "Google AI Studio is temporarily overloaded (HTTP 503) after retrying. Please try again in a moment.",
+                ? $"{providerLabel} reported HTTP 404 (model not found)."
+                : $"{providerLabel} HTTP 404: {apiMessage}",
+            429 => $"{providerLabel} rate limit exceeded. Wait a moment and try again.",
+            503 => $"{providerLabel} is temporarily overloaded (HTTP 503) after retrying. Please try again in a moment.",
             int code => string.IsNullOrWhiteSpace(apiMessage)
-                ? $"Google AI Studio returned HTTP {code}. Please try again later."
-                : $"Google AI Studio HTTP {code}: {apiMessage}",
+                ? $"{providerLabel} returned HTTP {code}. Please try again later."
+                : $"{providerLabel} HTTP {code}: {apiMessage}",
         };
     }
 
@@ -492,4 +610,3 @@ public sealed class GeminiChatService : IDisposable
         }
     }
 }
-

@@ -5,6 +5,9 @@
     <Compile Update="Chat\ChatTabControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Update="Chat\SettingsTabControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Update="Overlay\OverlayForm.cs">
       <SubType>Form</SubType>
     </Compile>

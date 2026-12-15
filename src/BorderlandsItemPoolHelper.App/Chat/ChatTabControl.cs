@@ -64,15 +64,28 @@ public sealed class ChatTabControl : XtraUserControl
 
         ResumeLayout(performLayout: true);
 
+        _chatService.ActiveProviderChanged += OnActiveProviderChanged;
         UpdateQuotaLabel(_chatService.RemainingSessionRequests);
         WriteWelcomeMessage();
         UpdateCharCount();
+    }
+
+    private void OnActiveProviderChanged(object? sender, LlmProvider provider)
+    {
+        if (IsDisposed || Disposing)
+        {
+            return;
+        }
+
+        _lblTitle.Text = $"ECHO-AI // BL2 LOOT ASSISTANT ({_chatService.ModelName.ToUpperInvariant()})";
+        WriteWelcomeMessage();
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            _chatService.ActiveProviderChanged -= OnActiveProviderChanged;
             _waitingTimer.Stop();
             _waitingTimer.Tick -= OnWaitingTimerTick;
             _waitingTimer.Dispose();
@@ -216,7 +229,8 @@ public sealed class ChatTabControl : XtraUserControl
     private void OnWaitingTimerTick(object? sender, EventArgs e)
     {
         _waitingDotCount = (_waitingDotCount % 3) + 1;
-        _lblWaiting.Text = "ECHO-AI IS THINKING" + new string('.', _waitingDotCount) + "  (CONSULTING LOOT DB & GEMINI)";
+        string providerTag = _chatService.ActiveProvider == LlmProvider.Groq ? "GROQ" : "GEMINI";
+        _lblWaiting.Text = $"ECHO-AI IS THINKING{new string('.', _waitingDotCount)}  (CONSULTING LOOT DB & {providerTag})";
     }
 
     private void SetWaitingState(bool waiting)
@@ -224,7 +238,8 @@ public sealed class ChatTabControl : XtraUserControl
         if (waiting)
         {
             _waitingDotCount = 1;
-            _lblWaiting.Text = "ECHO-AI IS THINKING.  (CONSULTING LOOT DB & GEMINI)";
+            string providerTag = _chatService.ActiveProvider == LlmProvider.Groq ? "GROQ" : "GEMINI";
+            _lblWaiting.Text = $"ECHO-AI IS THINKING.  (CONSULTING LOOT DB & {providerTag})";
             _waitingBanner.Visible = true;
             _waitingTimer.Start();
         }
@@ -306,9 +321,12 @@ public sealed class ChatTabControl : XtraUserControl
 
         if (!_chatService.IsApiKeyConfigured)
         {
+            string keyFile = _chatService.ActiveProvider == LlmProvider.Groq
+                ? GeminiApiKeyStore.GroqKeyFileName
+                : GeminiApiKeyStore.KeyFileName;
             welcome += Environment.NewLine +
-                "[!] NO GOOGLE AI STUDIO API KEY CONFIGURED." + Environment.NewLine +
-                "Create 'gemini.apikey.txt' (copy from gemini.apikey.example.txt) and paste your key." + Environment.NewLine +
+                "[!] NO API KEY CONFIGURED FOR ACTIVE SERVICE." + Environment.NewLine +
+                $"Open the SETTINGS tab to enter your key, or place it in '{keyFile}'." + Environment.NewLine +
                 "Your key is sealed with Windows DPAPI and never included in builds." + Environment.NewLine;
         }
 

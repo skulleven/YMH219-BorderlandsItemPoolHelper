@@ -37,4 +37,6 @@ appsettings.Development.json
 secrets.json
 gemini.apikey.txt
 **/gemini.apikey.txt
+groq.apikey.txt
+**/groq.apikey.txt
 *.dpapi

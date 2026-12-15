@@ -1,0 +1,13 @@
+# Borderlands 2 Item Pool Helper - Groq API Key Template (Qwen 3.8 27B)
+#
+# 1. Copy this file to `groq.apikey.txt` in the repo root OR next to
+#    BorderlandsItemPoolHelper.App.exe (or enter your key in the SETTINGS tab).
+# 2. Replace the placeholder line below with your Groq API key.
+# 3. `groq.apikey.txt` and `*.dpapi` are gitignored and NEVER bundled into builds.
+#    On Windows, the app automatically seals your key with Windows DPAPI
+#    (CurrentUser scope) into %LOCALAPPDATA%\BorderlandsItemPoolHelper\groq.key.dpapi.
+#
+# Alternative: set the GROQ_API_KEY environment variable instead of using a file.
+
+GROQ_API_KEY=PASTE_YOUR_GROQ_API_KEY_HERE
+

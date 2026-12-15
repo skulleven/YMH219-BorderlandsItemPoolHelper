@@ -7,6 +7,22 @@ using System.Text;
 
 namespace BorderlandsItemPoolHelper.App.Chat;
 
+public enum LlmProvider
+{
+    Gemini,
+    Groq,
+}
+
+public enum ApiKeySource
+{
+    None,
+    EnvironmentVariable,
+    TextFile,
+    DpapiProtected,
+}
+
+public sealed record ApiKeyLookupResult(string? Key, ApiKeySource Source, string? SourceDetail);
+
 internal static partial class NativeDpapi
 {
     public const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
@@ -167,20 +183,28 @@ public sealed class GeminiApiKeyStore
     public const string KeyFileName = "gemini.apikey.txt";
     public const string ProtectedKeyFileName = "gemini.key.dpapi";
 
-    private const string Placeholder = "PASTE_YOUR_GOOGLE_AI_STUDIO_API_KEY_HERE";
-    private const string GeminiKeyPrefix = "GEMINI_API_KEY=";
+    public const string GroqEnvVarName = "GROQ_API_KEY";
+    public const string GroqKeyFileName = "groq.apikey.txt";
+    public const string GroqProtectedKeyFileName = "groq.key.dpapi";
+
+    public const string ProviderPreferenceFileName = "llm.provider.txt";
+
+    private const string GeminiPlaceholder = "PASTE_YOUR_GOOGLE_AI_STUDIO_API_KEY_HERE";
+    private const string GroqPlaceholder = "PASTE_YOUR_GROQ_API_KEY_HERE";
 
     private readonly object _sync = new();
-    private readonly string _protectedKeyPath;
+    private readonly string _storageDirectory;
 
     public GeminiApiKeyStore()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string dir = Path.Combine(localAppData, "BorderlandsItemPoolHelper");
-        _protectedKeyPath = Path.Combine(dir, ProtectedKeyFileName);
+        _storageDirectory = Path.Combine(localAppData, "BorderlandsItemPoolHelper");
     }
 
-    public string ProtectedKeyPath => _protectedKeyPath;
+    public string ProtectedKeyPath => GetProtectedKeyPath(LlmProvider.Gemini);
+
+    public string GetProtectedKeyPath(LlmProvider provider) =>
+        Path.Combine(_storageDirectory, provider == LlmProvider.Groq ? GroqProtectedKeyFileName : ProtectedKeyFileName);
 
     public static string? ParseKeyFromText(string? content)
     {
@@ -197,12 +221,20 @@ public sealed class GeminiApiKeyStore
                 continue;
             }
 
-            string value = line.StartsWith(GeminiKeyPrefix, StringComparison.OrdinalIgnoreCase)
-                ? line[GeminiKeyPrefix.Length..].Trim()
-                : line;
+            string value = line;
+            if (line.StartsWith(EnvVarName + "=", StringComparison.OrdinalIgnoreCase))
+            {
+                value = line[(EnvVarName.Length + 1)..].Trim();
+            }
+            else if (line.StartsWith(GroqEnvVarName + "=", StringComparison.OrdinalIgnoreCase))
+            {
+                value = line[(GroqEnvVarName.Length + 1)..].Trim();
+            }
 
             value = TrimQuotes(value);
-            if (value.Length < 10 || string.Equals(value, Placeholder, StringComparison.Ordinal))
+            if (value.Length < 10
+                || string.Equals(value, GeminiPlaceholder, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, GroqPlaceholder, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -213,85 +245,135 @@ public sealed class GeminiApiKeyStore
         return null;
     }
 
-    public string? TryGetApiKey()
+    public ApiKeyLookupResult GetApiKeyWithSource(LlmProvider provider)
     {
         lock (_sync)
         {
-            string? env = Environment.GetEnvironmentVariable(EnvVarName);
-            string? envKey = ParseKeyFromText(env);
+            string envName = provider == LlmProvider.Groq ? GroqEnvVarName : EnvVarName;
+            string? envKey = ParseKeyFromText(Environment.GetEnvironmentVariable(envName));
             if (!string.IsNullOrWhiteSpace(envKey))
             {
-                return envKey;
+                return new ApiKeyLookupResult(envKey, ApiKeySource.EnvironmentVariable, envName);
             }
 
+            string keyFileName = provider == LlmProvider.Groq ? GroqKeyFileName : KeyFileName;
             foreach (string directory in EnumerateSearchDirectories())
             {
-                string candidate = Path.Combine(directory, KeyFileName);
+                string candidate = Path.Combine(directory, keyFileName);
                 if (!File.Exists(candidate))
                 {
                     continue;
                 }
 
-                string? content = TryReadText(candidate);
-                string? fileKey = ParseKeyFromText(content);
+                string? fileKey = ParseKeyFromText(TryReadText(candidate));
                 if (string.IsNullOrWhiteSpace(fileKey))
                 {
                     continue;
                 }
 
-                TrySealKey(fileKey);
-                return fileKey;
+                TrySealKeyLocked(provider, fileKey);
+                return new ApiKeyLookupResult(fileKey, ApiKeySource.TextFile, candidate);
             }
 
-            return TryReadProtectedKey();
+            string dpapiPath = GetProtectedKeyPath(provider);
+            string? protectedKey = TryReadProtectedKeyLocked(dpapiPath);
+            if (!string.IsNullOrWhiteSpace(protectedKey))
+            {
+                return new ApiKeyLookupResult(protectedKey, ApiKeySource.DpapiProtected, dpapiPath);
+            }
+
+            return new ApiKeyLookupResult(null, ApiKeySource.None, null);
         }
     }
 
-    public bool HasConfiguredKey() => TryGetApiKey() is not null;
+    public string? TryGetApiKey() => GetApiKeyWithSource(LlmProvider.Gemini).Key;
 
-    public void SaveProtectedKey(string apiKey)
+    public string? TryGetApiKey(LlmProvider provider) => GetApiKeyWithSource(provider).Key;
+
+    public bool HasConfiguredKey() => TryGetApiKey(LlmProvider.Gemini) is not null;
+
+    public bool HasConfiguredKey(LlmProvider provider) => TryGetApiKey(provider) is not null;
+
+    public void SaveProtectedKey(string apiKey) => SaveProtectedKey(LlmProvider.Gemini, apiKey);
+
+    public void SaveProtectedKey(LlmProvider provider, string apiKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
 
         lock (_sync)
         {
-            byte[] plaintext = Encoding.UTF8.GetBytes(apiKey.Trim());
-            byte[] protectedBytes;
-            try
-            {
-                protectedBytes = DpapiBytes.ProtectBytes(plaintext);
-            }
-            finally
-            {
-                Array.Clear(plaintext, 0, plaintext.Length);
-            }
-
-            string? dir = Path.GetDirectoryName(_protectedKeyPath);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-
-            string tempPath = _protectedKeyPath + ".tmp";
-            File.WriteAllBytes(tempPath, protectedBytes);
-            File.Move(tempPath, _protectedKeyPath, overwrite: true);
+            SaveProtectedKeyLocked(provider, apiKey);
         }
     }
 
-    private void TrySealKey(string apiKey)
+    public void DeleteProtectedKey(LlmProvider provider)
+    {
+        lock (_sync)
+        {
+            string path = GetProtectedKeyPath(provider);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    public LlmProvider GetSelectedProvider()
+    {
+        lock (_sync)
+        {
+            string path = Path.Combine(_storageDirectory, ProviderPreferenceFileName);
+            string? raw = TryReadText(path);
+            return string.Equals(raw?.Trim(), nameof(LlmProvider.Groq), StringComparison.OrdinalIgnoreCase)
+                ? LlmProvider.Groq
+                : LlmProvider.Gemini;
+        }
+    }
+
+    public void SaveSelectedProvider(LlmProvider provider)
+    {
+        lock (_sync)
+        {
+            Directory.CreateDirectory(_storageDirectory);
+            string path = Path.Combine(_storageDirectory, ProviderPreferenceFileName);
+            File.WriteAllText(path, provider.ToString(), Encoding.UTF8);
+        }
+    }
+
+    private void SaveProtectedKeyLocked(LlmProvider provider, string apiKey)
+    {
+        byte[] plaintext = Encoding.UTF8.GetBytes(apiKey.Trim());
+        byte[] protectedBytes;
+        try
+        {
+            protectedBytes = DpapiBytes.ProtectBytes(plaintext);
+        }
+        finally
+        {
+            Array.Clear(plaintext, 0, plaintext.Length);
+        }
+
+        Directory.CreateDirectory(_storageDirectory);
+        string targetPath = GetProtectedKeyPath(provider);
+        string tempPath = targetPath + ".tmp";
+        File.WriteAllBytes(tempPath, protectedBytes);
+        File.Move(tempPath, targetPath, overwrite: true);
+    }
+
+    private void TrySealKeyLocked(LlmProvider provider, string apiKey)
     {
         try
         {
-            SaveProtectedKey(apiKey);
+            SaveProtectedKeyLocked(provider, apiKey);
         }
         catch (Exception)
         {
         }
     }
 
-    private string? TryReadProtectedKey()
+    private static string? TryReadProtectedKeyLocked(string path)
     {
-        if (!File.Exists(_protectedKeyPath))
+        if (!File.Exists(path))
         {
             return null;
         }
@@ -299,7 +381,7 @@ public sealed class GeminiApiKeyStore
         byte[] plaintext;
         try
         {
-            byte[] blob = File.ReadAllBytes(_protectedKeyPath);
+            byte[] blob = File.ReadAllBytes(path);
             plaintext = DpapiBytes.UnprotectBytes(blob);
         }
         catch (Exception)
@@ -322,7 +404,7 @@ public sealed class GeminiApiKeyStore
     {
         try
         {
-            return File.ReadAllText(path, Encoding.UTF8);
+            return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null;
         }
         catch (IOException)
         {
@@ -375,4 +457,3 @@ public sealed class GeminiApiKeyStore
         }
     }
 }
-

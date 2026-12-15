@@ -31,6 +31,7 @@ partial class MainForm
     private XtraTabControl _tabControl = null!;
     private XtraTabPage _tabLootPools = null!;
     private XtraTabPage _tabChat = null!;
+    private XtraTabPage _tabSettings = null!;
     private EchoPanelControl _searchBar = null!;
     private TableLayoutPanel _searchLayout = null!;
     private TextEdit _txtItemSearch = null!;
@@ -74,6 +75,7 @@ partial class MainForm
         _tabControl = new XtraTabControl();
         _tabLootPools = new XtraTabPage();
         _tabChat = new XtraTabPage();
+        _tabSettings = new XtraTabPage();
         _searchBar = new EchoPanelControl();
         _searchLayout = new TableLayoutPanel();
         _txtItemSearch = new TextEdit();
@@ -97,6 +99,7 @@ partial class MainForm
         _tabControl.SuspendLayout();
         _tabLootPools.SuspendLayout();
         _tabChat.SuspendLayout();
+        _tabSettings.SuspendLayout();
         _sideBar.SuspendLayout();
         _statusCard.SuspendLayout();
         _contentHost.SuspendLayout();
@@ -122,6 +125,7 @@ partial class MainForm
         ((ISupportInitialize)_gridView).EndInit();
         ((ISupportInitialize)_gridControl).EndInit();
         ((ISupportInitialize)_tabControl).EndInit();
+        _tabSettings.ResumeLayout(false);
         _tabChat.ResumeLayout(false);
         _tabLootPools.ResumeLayout(false);
         _tabControl.ResumeLayout(false);
@@ -334,7 +338,12 @@ partial class MainForm
         _tabChat.Padding = new Padding(0, 8, 0, 0);
         _tabChat.Controls.Add(_chatTabControl);
 
-        _tabControl.TabPages.AddRange([_tabLootPools, _tabChat]);
+        _tabSettings.Name = "_tabSettings";
+        _tabSettings.Text = "SETTINGS";
+        _tabSettings.Padding = new Padding(0, 8, 0, 0);
+        _tabSettings.Controls.Add(_settingsTabControl);
+
+        _tabControl.TabPages.AddRange([_tabLootPools, _tabChat, _tabSettings]);
         _tabControl.SelectedTabPage = _tabLootPools;
         _contentHost.Controls.Add(_tabControl);
     }

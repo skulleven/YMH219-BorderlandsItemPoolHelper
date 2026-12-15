@@ -164,6 +164,7 @@ public sealed class ChatGuardrailsAndContextTests
                 httpClient,
                 ownsHttpClient: false,
                 NullLogger<GeminiChatService>.Instance);
+            service.SetActiveProvider(LlmProvider.Gemini, persist: false);
 
             ChatReply reply = await service.AskAsync("Where can I find the Unkempt Harold?", null, CancellationToken.None);
 
@@ -200,6 +201,7 @@ public sealed class ChatGuardrailsAndContextTests
                 httpClient,
                 ownsHttpClient: false,
                 NullLogger<GeminiChatService>.Instance);
+            service.SetActiveProvider(LlmProvider.Gemini, persist: false);
 
             ChatReply reply = await service.AskAsync("Where can I find the Unkempt Harold?", null, CancellationToken.None);
 
@@ -215,6 +217,66 @@ public sealed class ChatGuardrailsAndContextTests
         }
     }
 
+    [Fact]
+    public void GeminiApiKeyStore_ParseKeyFromText_SupportsGroqPrefixAndPlaceholder()
+    {
+        Assert.Equal("gsk_testGroqKey12345", GeminiApiKeyStore.ParseKeyFromText("GROQ_API_KEY=gsk_testGroqKey12345"));
+        Assert.Null(GeminiApiKeyStore.ParseKeyFromText("GROQ_API_KEY=PASTE_YOUR_GROQ_API_KEY_HERE"));
+    }
+
+    [Fact]
+    public void GeminiChatService_StripThinkBlocks_RemovesReasoningTagsCleanly()
+    {
+        string cleaned = GeminiChatService.StripThinkBlocks("<think>Internal reasoning\ncheck db</think>\nFarm Savage Lee in Three Horns - Divide.");
+        Assert.Equal("Farm Savage Lee in Three Horns - Divide.", cleaned);
+    }
+
+    [Fact]
+    public async Task GeminiChatService_GroqProvider_SendsBearerAuthAndQwen38ModelAndParsesReply()
+    {
+        string? previousKey = Environment.GetEnvironmentVariable(GeminiApiKeyStore.GroqEnvVarName);
+        Environment.SetEnvironmentVariable(GeminiApiKeyStore.GroqEnvVarName, "gsk_testGroqUnitKey123");
+        try
+        {
+            using var handler = new StubHttpMessageHandler(
+                () => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"choices\":[{\"message\":{\"content\":\"<think>check db</think>Farm Savage Lee (10%).\"}}]}",
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            using var httpClient = new HttpClient(handler);
+            var repo = new FakeDropRepository();
+            repo.Drops.Add(MakeEntry(1, "Unkempt Harold", Rarity.Legendary, 10, "Savage Lee", "Grass_A_P", "Three Horns - Divide", 0.10m));
+            var options = new GeminiChatOptions { MaxRetryAttempts = 2, InitialRetryDelayMs = 5 };
+            using var service = new GeminiChatService(
+                new GeminiApiKeyStore(),
+                new ChatGuardrails(),
+                new LootContextRetriever(repo),
+                options,
+                httpClient,
+                ownsHttpClient: false,
+                NullLogger<GeminiChatService>.Instance);
+            service.SetActiveProvider(LlmProvider.Groq, persist: false);
+
+            ChatReply reply = await service.AskAsync("Where can I find the Unkempt Harold?", null, CancellationToken.None);
+
+            Assert.True(reply.Success);
+            Assert.Equal("Farm Savage Lee (10%).", reply.Text);
+            Assert.NotNull(handler.LastRequest);
+            Assert.Contains("api.groq.com/openai/v1/chat/completions", handler.LastRequest!.RequestUri!.ToString(), StringComparison.Ordinal);
+            Assert.Equal("Bearer", handler.LastRequest.Headers.Authorization?.Scheme);
+            Assert.Equal("gsk_testGroqUnitKey123", handler.LastRequest.Headers.Authorization?.Parameter);
+            Assert.Contains("qwen/qwen3.8-27b", handler.LastRequestBody, StringComparison.Ordinal);
+            Assert.Contains("Unkempt Harold", handler.LastRequestBody, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(GeminiApiKeyStore.GroqEnvVarName, previousKey);
+        }
+    }
+
     private sealed class StubHttpMessageHandler : HttpMessageHandler
     {
         private readonly Queue<Func<HttpResponseMessage>> _responses;
@@ -226,10 +288,20 @@ public sealed class ChatGuardrailsAndContextTests
 
         public int CallCount { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public HttpRequestMessage? LastRequest { get; private set; }
+
+        public string LastRequestBody { get; private set; } = string.Empty;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             CallCount++;
-            return Task.FromResult(_responses.Dequeue()());
+            LastRequest = request;
+            if (request.Content is not null)
+            {
+                LastRequestBody = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return _responses.Dequeue()();
         }
     }
 
