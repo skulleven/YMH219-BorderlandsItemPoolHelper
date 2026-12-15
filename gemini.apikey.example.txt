@@ -1,0 +1,13 @@
+# Borderlands 2 Item Pool Helper - Google AI Studio API Key Template
+#
+# 1. Copy this file to `gemini.apikey.txt` in the repo root OR next to
+#    BorderlandsItemPoolHelper.App.exe.
+# 2. Replace the placeholder line below with your Google AI Studio API key.
+# 3. `gemini.apikey.txt` and `*.dpapi` are gitignored and NEVER bundled into builds.
+#    On Windows, the app automatically seals your key with Windows DPAPI
+#    (CurrentUser scope) into %LOCALAPPDATA%\BorderlandsItemPoolHelper\gemini.key.dpapi.
+#    After the app runs once, you may even delete `gemini.apikey.txt`.
+#
+# Alternative: set the GEMINI_API_KEY environment variable instead of using a file.
+
+GEMINI_API_KEY=

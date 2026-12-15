@@ -10,6 +10,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 
 namespace BorderlandsItemPoolHelper.App.Main;
 
@@ -27,6 +28,9 @@ partial class MainForm
     private LabelControl _lblDropCount = null!;
     private LabelControl _lblTip = null!;
     private Panel _contentHost = null!;
+    private XtraTabControl _tabControl = null!;
+    private XtraTabPage _tabLootPools = null!;
+    private XtraTabPage _tabChat = null!;
     private EchoPanelControl _searchBar = null!;
     private TableLayoutPanel _searchLayout = null!;
     private TextEdit _txtItemSearch = null!;
@@ -67,6 +71,9 @@ partial class MainForm
         _lblDropCount = new LabelControl();
         _lblTip = new LabelControl();
         _contentHost = new Panel();
+        _tabControl = new XtraTabControl();
+        _tabLootPools = new XtraTabPage();
+        _tabChat = new XtraTabPage();
         _searchBar = new EchoPanelControl();
         _searchLayout = new TableLayoutPanel();
         _txtItemSearch = new TextEdit();
@@ -86,6 +93,10 @@ partial class MainForm
         ((ISupportInitialize)_huntCheckEdit).BeginInit();
         ((ISupportInitialize)_gridControl).BeginInit();
         ((ISupportInitialize)_gridView).BeginInit();
+        ((ISupportInitialize)_tabControl).BeginInit();
+        _tabControl.SuspendLayout();
+        _tabLootPools.SuspendLayout();
+        _tabChat.SuspendLayout();
         _sideBar.SuspendLayout();
         _statusCard.SuspendLayout();
         _contentHost.SuspendLayout();
@@ -110,6 +121,10 @@ partial class MainForm
 
         ((ISupportInitialize)_gridView).EndInit();
         ((ISupportInitialize)_gridControl).EndInit();
+        ((ISupportInitialize)_tabControl).EndInit();
+        _tabChat.ResumeLayout(false);
+        _tabLootPools.ResumeLayout(false);
+        _tabControl.ResumeLayout(false);
         ((ISupportInitialize)_huntCheckEdit).EndInit();
         ((ISupportInitialize)_cmbDlc.Properties).EndInit();
         ((ISupportInitialize)_cmbRarity.Properties).EndInit();
@@ -303,9 +318,25 @@ partial class MainForm
         ConfigureGrid();
         _gridFrame.Controls.Add(_gridControl);
 
-        _contentHost.Controls.Add(_gridFrame);
-        _contentHost.Controls.Add(CreateSpacer(10));
-        _contentHost.Controls.Add(_searchBar);
+        _tabControl.Dock = DockStyle.Fill;
+        _tabControl.Name = "_tabControl";
+        BorderlandsTheme.ApplyTabControlStyle(_tabControl);
+
+        _tabLootPools.Name = "_tabLootPools";
+        _tabLootPools.Text = "LOOT POOLS";
+        _tabLootPools.Padding = new Padding(0, 8, 0, 0);
+        _tabLootPools.Controls.Add(_gridFrame);
+        _tabLootPools.Controls.Add(CreateSpacer(10));
+        _tabLootPools.Controls.Add(_searchBar);
+
+        _tabChat.Name = "_tabChat";
+        _tabChat.Text = "ECHO-AI CHAT";
+        _tabChat.Padding = new Padding(0, 8, 0, 0);
+        _tabChat.Controls.Add(_chatTabControl);
+
+        _tabControl.TabPages.AddRange([_tabLootPools, _tabChat]);
+        _tabControl.SelectedTabPage = _tabLootPools;
+        _contentHost.Controls.Add(_tabControl);
     }
 
     private void ConfigureGrid()

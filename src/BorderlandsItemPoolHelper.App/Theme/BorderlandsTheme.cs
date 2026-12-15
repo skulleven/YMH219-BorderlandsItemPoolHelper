@@ -10,6 +10,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 
 namespace BorderlandsItemPoolHelper.App.Theme;
 
@@ -181,6 +182,41 @@ public static class BorderlandsTheme
         combo.Properties.AppearanceDropDown.Options.UseBackColor = true;
         combo.Properties.AppearanceDropDown.Options.UseForeColor = true;
         combo.Properties.AppearanceDropDown.Options.UseFont = true;
+    }
+
+    public static void ApplyTabControlStyle(XtraTabControl tabControl)
+    {
+        ArgumentNullException.ThrowIfNull(tabControl);
+
+        tabControl.LookAndFeel.UseDefaultLookAndFeel = false;
+        tabControl.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        tabControl.BorderStyle = BorderStyles.NoBorder;
+        tabControl.BorderStylePage = BorderStyles.NoBorder;
+
+        tabControl.Appearance.BackColor = EchoDarker;
+        tabControl.Appearance.Options.UseBackColor = true;
+
+        tabControl.AppearancePage.Header.BackColor = EchoTeal;
+        tabControl.AppearancePage.Header.ForeColor = TextPrimary;
+        tabControl.AppearancePage.Header.Font = CreateDisplayFont(11F, FontStyle.Bold);
+        tabControl.AppearancePage.Header.Options.UseBackColor = true;
+        tabControl.AppearancePage.Header.Options.UseForeColor = true;
+        tabControl.AppearancePage.Header.Options.UseFont = true;
+
+        tabControl.AppearancePage.HeaderHotTracked.BackColor = EchoCyan;
+        tabControl.AppearancePage.HeaderHotTracked.ForeColor = TextPrimary;
+        tabControl.AppearancePage.HeaderHotTracked.Options.UseBackColor = true;
+        tabControl.AppearancePage.HeaderHotTracked.Options.UseForeColor = true;
+
+        tabControl.AppearancePage.HeaderActive.BackColor = AccentYellow;
+        tabControl.AppearancePage.HeaderActive.ForeColor = TextOnYellow;
+        tabControl.AppearancePage.HeaderActive.Font = CreateDisplayFont(11F, FontStyle.Bold);
+        tabControl.AppearancePage.HeaderActive.Options.UseBackColor = true;
+        tabControl.AppearancePage.HeaderActive.Options.UseForeColor = true;
+        tabControl.AppearancePage.HeaderActive.Options.UseFont = true;
+
+        tabControl.AppearancePage.PageClient.BackColor = EchoDarker;
+        tabControl.AppearancePage.PageClient.Options.UseBackColor = true;
     }
 
     public static void ApplyGridStyle(GridControl grid, GridView view, bool compact)

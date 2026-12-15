@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BorderlandsItemPoolHelper.App.Chat;
 using BorderlandsItemPoolHelper.App.Overlay;
 using BorderlandsItemPoolHelper.App.Theme;
 using BorderlandsItemPoolHelper.Core;
@@ -41,6 +42,7 @@ public partial class MainForm : XtraForm
     private readonly ILocationProvider _locationProvider;
     private readonly OverlayForm _overlayForm;
     private readonly OverlayViewModel _overlayViewModel;
+    private readonly ChatTabControl _chatTabControl;
     private readonly ILogger<MainForm> _logger;
     private bool _suppressFilterReload;
 
@@ -59,18 +61,21 @@ public partial class MainForm : XtraForm
         ILocationProvider locationProvider,
         OverlayForm overlayForm,
         OverlayViewModel overlayViewModel,
+        ChatTabControl chatTabControl,
         ILogger<MainForm> logger)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(locationProvider);
         ArgumentNullException.ThrowIfNull(overlayForm);
         ArgumentNullException.ThrowIfNull(overlayViewModel);
+        ArgumentNullException.ThrowIfNull(chatTabControl);
         ArgumentNullException.ThrowIfNull(logger);
 
         _repository = repository;
         _locationProvider = locationProvider;
         _overlayForm = overlayForm;
         _overlayViewModel = overlayViewModel;
+        _chatTabControl = chatTabControl;
         _logger = logger;
 
         InitializeComponent();
@@ -85,6 +90,7 @@ public partial class MainForm : XtraForm
 
     private void OnFormLoad(object? sender, EventArgs e)
     {
+        _tabControl.SelectedTabPage = _tabLootPools;
         SyncOverlayButtonStates();
         UpdateHookStatusDisplay(_locationProvider.Status, _overlayViewModel.CurrentMapCode);
         _ = LoadCampaignsSafeAsync();

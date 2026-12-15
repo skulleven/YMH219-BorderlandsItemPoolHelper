@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using BorderlandsItemPoolHelper.App.Chat;
 using BorderlandsItemPoolHelper.App.Main;
 using BorderlandsItemPoolHelper.App.Overlay;
 using BorderlandsItemPoolHelper.Core;
@@ -40,6 +41,10 @@ public static class AppHost
             .AddOptions<GameHookOptions>()
             .Bind(builder.Configuration.GetSection(GameHookOptions.SectionName));
 
+        builder.Services
+            .AddOptions<GeminiChatOptions>()
+            .Bind(builder.Configuration.GetSection(GeminiChatOptions.SectionName));
+
         string connectionString = ResolveConnectionString(builder.Configuration);
 
         builder.Services.AddSingleton(new SqliteConnectionFactory(connectionString));
@@ -47,6 +52,11 @@ public static class AppHost
         builder.Services.AddSingleton<IDropRepository, SqliteDropRepository>();
         builder.Services.AddSingleton<IProcessLocator, Win32ProcessLocator>();
         builder.Services.AddSingleton<ILocationProvider, MemoryLocationProvider>();
+        builder.Services.AddSingleton<GeminiApiKeyStore>();
+        builder.Services.AddSingleton<ChatGuardrails>();
+        builder.Services.AddSingleton<LootContextRetriever>();
+        builder.Services.AddSingleton<GeminiChatService>();
+        builder.Services.AddSingleton<ChatTabControl>();
         builder.Services.AddSingleton<OverlayViewModel>();
         builder.Services.AddSingleton<OverlayForm>();
         builder.Services.AddSingleton<MainForm>();

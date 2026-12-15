@@ -35,3 +35,6 @@ Thumbs.db
 *.sqlite3
 appsettings.Development.json
 secrets.json
+gemini.apikey.txt
+**/gemini.apikey.txt
+*.dpapi
