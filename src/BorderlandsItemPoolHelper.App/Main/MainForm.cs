@@ -42,6 +42,17 @@ public partial class MainForm : XtraForm
     private readonly OverlayForm _overlayForm;
     private readonly OverlayViewModel _overlayViewModel;
     private readonly ILogger<MainForm> _logger;
+    private bool _suppressFilterReload;
+
+    private sealed record RarityFilterOption(Rarity? Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record DlcFilterOption(string? Code, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     public MainForm(
         IDropRepository repository,
@@ -63,6 +74,7 @@ public partial class MainForm : XtraForm
         _logger = logger;
 
         InitializeComponent();
+        InitializeFilterCombos();
 
         _locationProvider.StatusChanged += OnLocationStatusChanged;
         _locationProvider.LocationChanged += OnLocationChanged;
@@ -75,8 +87,92 @@ public partial class MainForm : XtraForm
     {
         SyncOverlayButtonStates();
         UpdateHookStatusDisplay(_locationProvider.Status, _overlayViewModel.CurrentMapCode);
+        _ = LoadCampaignsSafeAsync();
         _ = ReloadGridSafeAsync();
         _ = RefreshOverlayHuntListSafeAsync();
+    }
+
+    private void InitializeFilterCombos()
+    {
+        _suppressFilterReload = true;
+        try
+        {
+            _cmbRarity.Properties.Items.BeginUpdate();
+            try
+            {
+                _cmbRarity.Properties.Items.Clear();
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(null, "All Rarities"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Rare, "Rare"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Epic, "Epic"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.ETech, "E-Tech"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Unique, "Unique"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Legendary, "Legendary"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Seraph, "Seraph"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Pearlescent, "Pearlescent"));
+                _cmbRarity.Properties.Items.Add(new RarityFilterOption(Rarity.Effervescent, "Effervescent"));
+            }
+            finally
+            {
+                _cmbRarity.Properties.Items.EndUpdate();
+            }
+
+            _cmbRarity.SelectedIndex = 0;
+
+            _cmbDlc.Properties.Items.BeginUpdate();
+            try
+            {
+                _cmbDlc.Properties.Items.Clear();
+                _cmbDlc.Properties.Items.Add(new DlcFilterOption(null, "All DLCs"));
+            }
+            finally
+            {
+                _cmbDlc.Properties.Items.EndUpdate();
+            }
+
+            _cmbDlc.SelectedIndex = 0;
+        }
+        finally
+        {
+            _suppressFilterReload = false;
+        }
+    }
+
+    private async Task LoadCampaignsSafeAsync()
+    {
+        try
+        {
+            IReadOnlyList<CampaignInfo> campaigns =
+                await _repository.GetCampaignsAsync(CancellationToken.None).ConfigureAwait(true);
+
+            _suppressFilterReload = true;
+            try
+            {
+                _cmbDlc.Properties.Items.BeginUpdate();
+                try
+                {
+                    _cmbDlc.Properties.Items.Clear();
+                    _cmbDlc.Properties.Items.Add(new DlcFilterOption(null, "All DLCs"));
+                    foreach (CampaignInfo campaign in campaigns)
+                    {
+                        _cmbDlc.Properties.Items.Add(new DlcFilterOption(campaign.Code, campaign.DisplayName));
+                    }
+                }
+                finally
+                {
+                    _cmbDlc.Properties.Items.EndUpdate();
+                }
+
+                _cmbDlc.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressFilterReload = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load DLC campaigns.");
+        }
     }
 
     private void SyncOverlayButtonStates()
@@ -165,25 +261,37 @@ public partial class MainForm : XtraForm
         SyncOverlayButtonStates();
     }
 
-    private void OnLegendaryOnlyChanged(object? sender, EventArgs e)
-    {
-        BorderlandsTheme.ApplyCheckButtonStyle(_btnLegendaryOnly);
-        _ = ReloadGridSafeAsync();
-    }
-
     private void OnRefreshClick(object? sender, EventArgs e)
     {
         _ = ReloadGridSafeAsync();
     }
 
-    private void OnSearchTextChanged(object? sender, EventArgs e)
+    private void OnFilterChanged(object? sender, EventArgs e)
     {
+        if (_suppressFilterReload)
+        {
+            return;
+        }
+
         _ = ReloadGridSafeAsync();
     }
 
     private void OnClearSearchClick(object? sender, EventArgs e)
     {
-        _txtSearch.Text = string.Empty;
+        _suppressFilterReload = true;
+        try
+        {
+            _txtItemSearch.Text = string.Empty;
+            _txtLocationSearch.Text = string.Empty;
+            _cmbRarity.SelectedIndex = 0;
+            _cmbDlc.SelectedIndex = 0;
+        }
+        finally
+        {
+            _suppressFilterReload = false;
+        }
+
+        _ = ReloadGridSafeAsync();
     }
 
     private void OnGridViewRowCellStyle(object sender, RowCellStyleEventArgs e)
@@ -237,12 +345,21 @@ public partial class MainForm : XtraForm
         }
     }
 
+    private DropSearchFilter BuildActiveFilter()
+    {
+        string? itemName = string.IsNullOrWhiteSpace(_txtItemSearch.Text) ? null : _txtItemSearch.Text.Trim();
+        string? locationName = string.IsNullOrWhiteSpace(_txtLocationSearch.Text) ? null : _txtLocationSearch.Text.Trim();
+        Rarity? exactRarity = (_cmbRarity.SelectedItem as RarityFilterOption)?.Value;
+        string? campaignCode = (_cmbDlc.SelectedItem as DlcFilterOption)?.Code;
+
+        return new DropSearchFilter(itemName, locationName, exactRarity, Rarity.Common, campaignCode);
+    }
+
     private async Task ReloadGridAsync()
     {
-        string? query = string.IsNullOrWhiteSpace(_txtSearch.Text) ? null : _txtSearch.Text.Trim();
-        Rarity rarity = _btnLegendaryOnly.Checked ? Rarity.Legendary : Rarity.Common;
+        DropSearchFilter filter = BuildActiveFilter();
 
-        var rows = await _repository.SearchAsync(query, rarity, CancellationToken.None).ConfigureAwait(true);
+        var rows = await _repository.SearchFilteredAsync(filter, CancellationToken.None).ConfigureAwait(true);
         var huntDrops = await _repository.GetActiveHuntDropsAsync(CancellationToken.None).ConfigureAwait(true);
         var huntKeys = new HashSet<(int ItemId, int EnemyId)>(huntDrops.Select(d => (d.ItemId, d.EnemyId)));
 
@@ -252,7 +369,9 @@ public partial class MainForm : XtraForm
 
         _gridControl.DataSource = display;
         _gridView.RefreshData();
-        _lblDropCount.Text = $"{display.Count} DROPS ({rarity.ToString().ToUpperInvariant()}+)";
+        _lblDropCount.Text = filter.ExactRarity.HasValue
+            ? $"{display.Count} DROPS ({filter.ExactRarity.Value.ToString().ToUpperInvariant()})"
+            : $"{display.Count} DROPS";
     }
 
     private static MainGridRow MapRow(DropEntry entry, bool isHuntTarget)

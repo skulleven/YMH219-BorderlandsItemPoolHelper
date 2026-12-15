@@ -9,5 +9,14 @@ public sealed record DropEntry(int ItemId, string ItemName, Rarity Rarity, ItemT
 
 public sealed record GameLocation(string MapCode, DateTimeOffset DetectedAt);
 
+public sealed record CampaignInfo(string Code, string DisplayName);
+
+public sealed record DropSearchFilter(
+    string? ItemName = null,
+    string? LocationName = null,
+    Rarity? ExactRarity = null,
+    Rarity MinRarity = Rarity.Common,
+    string? CampaignCode = null);
+
 public enum GameHookStatus { WaitingForProcess, Attached, ResolvingSymbols, Ready, Faulted, ProcessExited }
 

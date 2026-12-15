@@ -262,6 +262,12 @@ public sealed class OverlayViewModelTests
         public Task<IReadOnlyList<DropEntry>> SearchAsync(string? text, Rarity minRarity, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DropEntry>>(MapDrops);
 
+        public Task<IReadOnlyList<DropEntry>> SearchFilteredAsync(DropSearchFilter filter, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<DropEntry>>(MapDrops);
+
+        public Task<IReadOnlyList<CampaignInfo>> GetCampaignsAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CampaignInfo>>([]);
+
         public Task<IReadOnlyList<DropEntry>> GetActiveHuntDropsAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DropEntry>>(HuntDrops);
 

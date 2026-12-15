@@ -20,7 +20,6 @@ partial class MainForm
     private LabelControl _lblBrand = null!;
     private SimpleButton _btnToggleOverlay = null!;
     private SimpleButton _btnToggleLock = null!;
-    private CheckButton _btnLegendaryOnly = null!;
     private SimpleButton _btnRefresh = null!;
     private EchoPanelControl _statusCard = null!;
     private LabelControl _lblHookStatus = null!;
@@ -29,7 +28,11 @@ partial class MainForm
     private LabelControl _lblTip = null!;
     private Panel _contentHost = null!;
     private EchoPanelControl _searchBar = null!;
-    private TextEdit _txtSearch = null!;
+    private TableLayoutPanel _searchLayout = null!;
+    private TextEdit _txtItemSearch = null!;
+    private TextEdit _txtLocationSearch = null!;
+    private ComboBoxEdit _cmbRarity = null!;
+    private ComboBoxEdit _cmbDlc = null!;
     private SimpleButton _btnClearSearch = null!;
     private EchoPanelControl _gridFrame = null!;
     private GridControl _gridControl = null!;
@@ -57,7 +60,6 @@ partial class MainForm
         _lblBrand = new LabelControl();
         _btnToggleOverlay = new SimpleButton();
         _btnToggleLock = new SimpleButton();
-        _btnLegendaryOnly = new CheckButton();
         _btnRefresh = new SimpleButton();
         _statusCard = new EchoPanelControl();
         _lblHookStatus = new LabelControl();
@@ -66,14 +68,21 @@ partial class MainForm
         _lblTip = new LabelControl();
         _contentHost = new Panel();
         _searchBar = new EchoPanelControl();
-        _txtSearch = new TextEdit();
+        _searchLayout = new TableLayoutPanel();
+        _txtItemSearch = new TextEdit();
+        _txtLocationSearch = new TextEdit();
+        _cmbRarity = new ComboBoxEdit();
+        _cmbDlc = new ComboBoxEdit();
         _btnClearSearch = new SimpleButton();
         _gridFrame = new EchoPanelControl();
         _gridControl = new GridControl();
         _gridView = new GridView();
         _huntCheckEdit = new RepositoryItemCheckEdit();
 
-        ((ISupportInitialize)_txtSearch.Properties).BeginInit();
+        ((ISupportInitialize)_txtItemSearch.Properties).BeginInit();
+        ((ISupportInitialize)_txtLocationSearch.Properties).BeginInit();
+        ((ISupportInitialize)_cmbRarity.Properties).BeginInit();
+        ((ISupportInitialize)_cmbDlc.Properties).BeginInit();
         ((ISupportInitialize)_huntCheckEdit).BeginInit();
         ((ISupportInitialize)_gridControl).BeginInit();
         ((ISupportInitialize)_gridView).BeginInit();
@@ -81,6 +90,7 @@ partial class MainForm
         _statusCard.SuspendLayout();
         _contentHost.SuspendLayout();
         _searchBar.SuspendLayout();
+        _searchLayout.SuspendLayout();
         _gridFrame.SuspendLayout();
         SuspendLayout();
 
@@ -101,8 +111,12 @@ partial class MainForm
         ((ISupportInitialize)_gridView).EndInit();
         ((ISupportInitialize)_gridControl).EndInit();
         ((ISupportInitialize)_huntCheckEdit).EndInit();
-        ((ISupportInitialize)_txtSearch.Properties).EndInit();
+        ((ISupportInitialize)_cmbDlc.Properties).EndInit();
+        ((ISupportInitialize)_cmbRarity.Properties).EndInit();
+        ((ISupportInitialize)_txtLocationSearch.Properties).EndInit();
+        ((ISupportInitialize)_txtItemSearch.Properties).EndInit();
         _gridFrame.ResumeLayout(false);
+        _searchLayout.ResumeLayout(false);
         _searchBar.ResumeLayout(false);
         _contentHost.ResumeLayout(false);
         _statusCard.ResumeLayout(false);
@@ -140,14 +154,6 @@ partial class MainForm
         _btnToggleLock.Name = "_btnToggleLock";
         _btnToggleLock.Click += OnToggleLockClick;
 
-        _btnLegendaryOnly.Dock = DockStyle.Top;
-        _btnLegendaryOnly.Height = 40;
-        _btnLegendaryOnly.Text = "LEGENDARY+ ONLY";
-        _btnLegendaryOnly.Checked = true;
-        _btnLegendaryOnly.Name = "_btnLegendaryOnly";
-        BorderlandsTheme.ApplyCheckButtonStyle(_btnLegendaryOnly);
-        _btnLegendaryOnly.CheckedChanged += OnLegendaryOnlyChanged;
-
         ConfigureSideButton(_btnRefresh, "REFRESH POOLS", highlighted: false);
         _btnRefresh.Name = "_btnRefresh";
         _btnRefresh.Click += OnRefreshClick;
@@ -156,8 +162,6 @@ partial class MainForm
 
         _sideBar.Controls.Add(_statusCard);
         _sideBar.Controls.Add(_btnRefresh);
-        _sideBar.Controls.Add(CreateSpacer(10));
-        _sideBar.Controls.Add(_btnLegendaryOnly);
         _sideBar.Controls.Add(CreateSpacer(10));
         _sideBar.Controls.Add(_btnToggleLock);
         _sideBar.Controls.Add(CreateSpacer(10));
@@ -231,29 +235,62 @@ partial class MainForm
         _contentHost.Name = "_contentHost";
 
         _searchBar.Dock = DockStyle.Top;
-        _searchBar.Height = 54;
-        _searchBar.Padding = new Padding(14, 11, 14, 11);
+        _searchBar.Height = 96;
+        _searchBar.Padding = new Padding(12, 8, 12, 8);
         _searchBar.GradientTop = BorderlandsTheme.EchoCyan;
         _searchBar.GradientBottom = BorderlandsTheme.EchoTeal;
         _searchBar.ChamferSize = 10;
         _searchBar.Name = "_searchBar";
 
-        _txtSearch.Dock = DockStyle.Fill;
-        _txtSearch.Name = "_txtSearch";
-        BorderlandsTheme.ApplyTextEditStyle(_txtSearch, "SEARCH ITEM, ENEMY, OR LOCATION...");
-        _txtSearch.EditValueChanged += OnSearchTextChanged;
+        _searchLayout.Dock = DockStyle.Fill;
+        _searchLayout.BackColor = Color.Transparent;
+        _searchLayout.ColumnCount = 3;
+        _searchLayout.RowCount = 2;
+        _searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        _searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        _searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88F));
+        _searchLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        _searchLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        _searchLayout.Name = "_searchLayout";
 
-        _btnClearSearch.Dock = DockStyle.Right;
-        _btnClearSearch.Width = 84;
+        _txtItemSearch.Dock = DockStyle.Fill;
+        _txtItemSearch.Margin = new Padding(0, 0, 8, 4);
+        _txtItemSearch.Name = "_txtItemSearch";
+        BorderlandsTheme.ApplyTextEditStyle(_txtItemSearch, "ITEM NAME...");
+        _txtItemSearch.EditValueChanged += OnFilterChanged;
+
+        _txtLocationSearch.Dock = DockStyle.Fill;
+        _txtLocationSearch.Margin = new Padding(0, 0, 8, 4);
+        _txtLocationSearch.Name = "_txtLocationSearch";
+        BorderlandsTheme.ApplyTextEditStyle(_txtLocationSearch, "LOCATION NAME...");
+        _txtLocationSearch.EditValueChanged += OnFilterChanged;
+
+        _cmbRarity.Dock = DockStyle.Fill;
+        _cmbRarity.Margin = new Padding(0, 4, 8, 0);
+        _cmbRarity.Name = "_cmbRarity";
+        BorderlandsTheme.ApplyComboBoxStyle(_cmbRarity);
+        _cmbRarity.SelectedIndexChanged += OnFilterChanged;
+
+        _cmbDlc.Dock = DockStyle.Fill;
+        _cmbDlc.Margin = new Padding(0, 4, 8, 0);
+        _cmbDlc.Name = "_cmbDlc";
+        BorderlandsTheme.ApplyComboBoxStyle(_cmbDlc);
+        _cmbDlc.SelectedIndexChanged += OnFilterChanged;
+
+        _btnClearSearch.Dock = DockStyle.Fill;
+        _btnClearSearch.Margin = new Padding(0, 2, 0, 2);
         _btnClearSearch.Text = "CLEAR";
         _btnClearSearch.Name = "_btnClearSearch";
         BorderlandsTheme.ApplyButtonStyle(_btnClearSearch, highlighted: false);
         _btnClearSearch.Click += OnClearSearchClick;
 
-        Panel searchSpacer = new() { Dock = DockStyle.Right, Width = 8, BackColor = Color.Transparent };
-        _searchBar.Controls.Add(_txtSearch);
-        _searchBar.Controls.Add(searchSpacer);
-        _searchBar.Controls.Add(_btnClearSearch);
+        _searchLayout.Controls.Add(_txtItemSearch, 0, 0);
+        _searchLayout.Controls.Add(_txtLocationSearch, 1, 0);
+        _searchLayout.Controls.Add(_btnClearSearch, 2, 0);
+        _searchLayout.SetRowSpan(_btnClearSearch, 2);
+        _searchLayout.Controls.Add(_cmbRarity, 0, 1);
+        _searchLayout.Controls.Add(_cmbDlc, 1, 1);
+        _searchBar.Controls.Add(_searchLayout);
 
         _gridFrame.Dock = DockStyle.Fill;
         _gridFrame.Padding = new Padding(8);

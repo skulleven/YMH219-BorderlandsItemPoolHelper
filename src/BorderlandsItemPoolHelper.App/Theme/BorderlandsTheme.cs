@@ -154,6 +154,35 @@ public static class BorderlandsTheme
         edit.Properties.NullValuePromptShowForEmptyValue = true;
     }
 
+    public static void ApplyComboBoxStyle(ComboBoxEdit combo)
+    {
+        ArgumentNullException.ThrowIfNull(combo);
+
+        combo.LookAndFeel.UseDefaultLookAndFeel = false;
+        combo.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        combo.BorderStyle = BorderStyles.Simple;
+        combo.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+
+        combo.Properties.Appearance.BackColor = EchoDarker;
+        combo.Properties.Appearance.ForeColor = TextPrimary;
+        combo.Properties.Appearance.BorderColor = EchoBevelLight;
+        combo.Properties.Appearance.Font = CreateBodyFont(9.5F, FontStyle.Regular);
+        combo.Properties.Appearance.Options.UseBackColor = true;
+        combo.Properties.Appearance.Options.UseForeColor = true;
+        combo.Properties.Appearance.Options.UseBorderColor = true;
+        combo.Properties.Appearance.Options.UseFont = true;
+
+        combo.Properties.AppearanceFocused.BorderColor = AccentYellow;
+        combo.Properties.AppearanceFocused.Options.UseBorderColor = true;
+
+        combo.Properties.AppearanceDropDown.BackColor = EchoDeep;
+        combo.Properties.AppearanceDropDown.ForeColor = TextPrimary;
+        combo.Properties.AppearanceDropDown.Font = CreateBodyFont(9.5F, FontStyle.Regular);
+        combo.Properties.AppearanceDropDown.Options.UseBackColor = true;
+        combo.Properties.AppearanceDropDown.Options.UseForeColor = true;
+        combo.Properties.AppearanceDropDown.Options.UseFont = true;
+    }
+
     public static void ApplyGridStyle(GridControl grid, GridView view, bool compact)
     {
         ArgumentNullException.ThrowIfNull(grid);

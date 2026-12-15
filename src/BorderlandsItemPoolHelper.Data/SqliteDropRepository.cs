@@ -107,6 +107,92 @@ public sealed class SqliteDropRepository : IDropRepository
         return results;
     }
 
+    public async Task<IReadOnlyList<DropEntry>> SearchFilteredAsync(DropSearchFilter filter, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        List<string> conditions = [];
+        bool hasItem = !string.IsNullOrWhiteSpace(filter.ItemName);
+        bool hasLocation = !string.IsNullOrWhiteSpace(filter.LocationName);
+        bool hasCampaign = !string.IsNullOrWhiteSpace(filter.CampaignCode);
+
+        conditions.Add(filter.ExactRarity.HasValue
+            ? "rarity_rank = @exact_rarity_rank"
+            : "rarity_rank >= @min_rarity_rank");
+
+        if (hasItem)
+        {
+            conditions.Add("LOWER(item_name) LIKE LOWER(@item_pattern)");
+        }
+
+        if (hasLocation)
+        {
+            conditions.Add("(LOWER(location_name) LIKE LOWER(@location_pattern) OR LOWER(map_code) LIKE LOWER(@location_pattern))");
+        }
+
+        if (hasCampaign)
+        {
+            conditions.Add("UPPER(campaign_code) = UPPER(@campaign_code)");
+        }
+
+        string sql =
+            "SELECT item_id, item_name, rarity, item_type, manufacturer, enemy_id, enemy_name, " +
+            "enemy_kind, map_code, location_name, pool_drop_chance, item_drop_chance, verification " +
+            "FROM v_item_drop_chance WHERE " +
+            string.Join(" AND ", conditions) +
+            " ORDER BY item_name ASC, item_drop_chance DESC;";
+
+        await using SqliteConnection connection = await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        if (filter.ExactRarity.HasValue)
+        {
+            command.Parameters.AddWithValue("@exact_rarity_rank", ToRarityRank(filter.ExactRarity.Value));
+        }
+        else
+        {
+            command.Parameters.AddWithValue("@min_rarity_rank", ToRarityRank(filter.MinRarity));
+        }
+
+        if (hasItem)
+        {
+            command.Parameters.AddWithValue("@item_pattern", "%" + filter.ItemName!.Trim() + "%");
+        }
+
+        if (hasLocation)
+        {
+            command.Parameters.AddWithValue("@location_pattern", "%" + filter.LocationName!.Trim() + "%");
+        }
+
+        if (hasCampaign)
+        {
+            command.Parameters.AddWithValue("@campaign_code", filter.CampaignCode!.Trim());
+        }
+
+        IReadOnlyList<DropEntry> results = await ReadDropEntriesAsync(command, ct).ConfigureAwait(false);
+        LogSearchQuery(results.Count, hasItem || hasLocation || hasCampaign, filter.ExactRarity ?? filter.MinRarity);
+        return results;
+    }
+
+    public async Task<IReadOnlyList<CampaignInfo>> GetCampaignsAsync(CancellationToken ct)
+    {
+        const string sql = "SELECT code, display_name FROM campaign ORDER BY campaign_id ASC;";
+
+        await using SqliteConnection connection = await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        List<CampaignInfo> results = [];
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            results.Add(new CampaignInfo(reader.GetString(0), reader.GetString(1)));
+        }
+
+        return results;
+    }
+
     public async Task<IReadOnlyList<DropEntry>> GetActiveHuntDropsAsync(CancellationToken ct)
     {
         const string sql = """
