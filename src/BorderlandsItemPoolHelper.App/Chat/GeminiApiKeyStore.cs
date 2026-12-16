@@ -196,9 +196,16 @@ public sealed class GeminiApiKeyStore
     private readonly string _storageDirectory;
 
     public GeminiApiKeyStore()
+        : this(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BorderlandsItemPoolHelper"))
     {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        _storageDirectory = Path.Combine(localAppData, "BorderlandsItemPoolHelper");
+    }
+
+    public GeminiApiKeyStore(string storageDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageDirectory);
+        _storageDirectory = storageDirectory;
     }
 
     public string ProtectedKeyPath => GetProtectedKeyPath(LlmProvider.Gemini);
@@ -315,6 +322,40 @@ public sealed class GeminiApiKeyStore
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    public const int DefaultTimeoutSeconds = 300;
+    public const int MinTimeoutSeconds = 10;
+    public const int MaxTimeoutSeconds = 600;
+
+    private const string TimeoutPreferenceFileName = "ai_timeout_seconds.txt";
+
+    public static int ClampTimeoutSeconds(int seconds) => Math.Clamp(seconds, MinTimeoutSeconds, MaxTimeoutSeconds);
+
+    public int GetRequestTimeoutSeconds()
+    {
+        lock (_sync)
+        {
+            string path = Path.Combine(_storageDirectory, TimeoutPreferenceFileName);
+            string? raw = TryReadText(path);
+            if (int.TryParse(raw?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            {
+                return ClampTimeoutSeconds(parsed);
+            }
+
+            return DefaultTimeoutSeconds;
+        }
+    }
+
+    public void SaveRequestTimeoutSeconds(int seconds)
+    {
+        int clamped = ClampTimeoutSeconds(seconds);
+        lock (_sync)
+        {
+            Directory.CreateDirectory(_storageDirectory);
+            string path = Path.Combine(_storageDirectory, TimeoutPreferenceFileName);
+            File.WriteAllText(path, clamped.ToString(CultureInfo.InvariantCulture), Encoding.UTF8);
         }
     }
 

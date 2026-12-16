@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -39,6 +40,9 @@ public sealed class MainWindow : Window
     private readonly IDropRepository _repository;
     private readonly ILocationProvider _locationProvider;
     private readonly OverlayWindow _overlayWindow;
+    private readonly LinuxOverlaySettingsStore _overlaySettingsStore;
+    private readonly ChatTabView _chatTabView;
+    private readonly SettingsTabView _settingsTabView;
     private readonly GpuProfile _gpuProfile;
     private readonly GpuPreference _gpuPreference;
     private readonly ILogger<MainWindow> _logger;
@@ -49,24 +53,39 @@ public sealed class MainWindow : Window
     private readonly Button _overlayToggleButton;
     private readonly Button _lockToggleButton;
     private readonly Button _cornerButton;
-    private readonly Button _legendaryOnlyButton;
     private readonly Button _currentMapOnlyButton;
     private readonly Button _refreshButton;
     private readonly TextBlock _hookStatus;
     private readonly TextBlock _mapStatus;
     private readonly TextBlock _countStatus;
-    private readonly TextBox _searchBox;
+    private readonly TextBox _itemSearchBox;
+    private readonly TextBox _locationSearchBox;
+    private readonly ComboBox _rarityCombo;
+    private readonly ComboBox _dlcCombo;
     private readonly ItemsControl _itemsControl;
 
     private string? _currentMapCode;
     private bool _overlayOn = true;
-    private bool _legendaryOnly;
     private bool _currentMapOnly;
+    private bool _suppressFilterReload;
+
+    private sealed record RarityFilterOption(Rarity? Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record DlcFilterOption(string? Code, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     public MainWindow(
         IDropRepository repository,
         ILocationProvider locationProvider,
         OverlayWindow overlayWindow,
+        LinuxOverlaySettingsStore overlaySettingsStore,
+        ChatTabView chatTabView,
+        SettingsTabView settingsTabView,
         GpuProfile gpuProfile,
         GpuPreference gpuPreference,
         ILogger<MainWindow> logger)
@@ -74,6 +93,9 @@ public sealed class MainWindow : Window
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
         _overlayWindow = overlayWindow ?? throw new ArgumentNullException(nameof(overlayWindow));
+        _overlaySettingsStore = overlaySettingsStore ?? throw new ArgumentNullException(nameof(overlaySettingsStore));
+        _chatTabView = chatTabView ?? throw new ArgumentNullException(nameof(chatTabView));
+        _settingsTabView = settingsTabView ?? throw new ArgumentNullException(nameof(settingsTabView));
         _gpuProfile = gpuProfile ?? throw new ArgumentNullException(nameof(gpuProfile));
         _gpuPreference = gpuPreference;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -81,21 +103,23 @@ public sealed class MainWindow : Window
         _currentMapCode = _locationProvider.CurrentMapCode;
 
         Title = "ECHO-net Loot Pools (Linux Proton)";
-        Width = 1220;
-        Height = 760;
+        Width = 1280;
+        Height = 780;
 
         ApplyEchoScrollbarStyles();
 
         _overlayToggleButton = CreateYellowButton("OVERLAY: ON");
         _lockToggleButton = CreateYellowButton("UNLOCK OVERLAY");
         _cornerButton = CreateYellowButton($"CORNER: {_overlayWindow.CurrentCorner}");
-        _legendaryOnlyButton = CreateYellowButton("LEGENDARY+ ONLY");
         _currentMapOnlyButton = CreateYellowButton("CURRENT MAP ONLY");
         _refreshButton = CreateYellowButton("REFRESH POOLS");
         _hookStatus = CreateStatusText($"HOOK: {_locationProvider.Status}");
         _mapStatus = CreateStatusText($"MAP: {_currentMapCode ?? "--"}");
         _countStatus = CreateStatusText("DROPS: 0");
-        _searchBox = CreateSearchBox();
+        _itemSearchBox = CreateFilterBox("Item name...");
+        _locationSearchBox = CreateFilterBox("Location name...");
+        _rarityCombo = CreateRarityCombo();
+        _dlcCombo = CreateDlcCombo();
         _itemsControl = CreateItemsControl();
 
         Content = BuildLayout();
@@ -103,19 +127,23 @@ public sealed class MainWindow : Window
         _overlayToggleButton.Click += OnOverlayToggleClicked;
         _lockToggleButton.Click += OnLockToggleClicked;
         _cornerButton.Click += OnCornerClicked;
-        _legendaryOnlyButton.Click += OnLegendaryOnlyClicked;
         _currentMapOnlyButton.Click += OnCurrentMapOnlyClicked;
         _refreshButton.Click += OnRefreshClicked;
-        _searchBox.TextChanged += OnSearchTextChanged;
+        _itemSearchBox.TextChanged += OnFilterChanged;
+        _locationSearchBox.TextChanged += OnFilterChanged;
+        _rarityCombo.SelectionChanged += OnFilterSelectionChanged;
+        _dlcCombo.SelectionChanged += OnFilterSelectionChanged;
         _overlayWindow.ClickThroughChanged += OnOverlayClickThroughChanged;
+        _overlaySettingsStore.SettingsChanged += OnOverlaySettingsChanged;
         _locationProvider.LocationChanged += OnLocationChanged;
         _locationProvider.StatusChanged += OnStatusChanged;
+        KeyDown += OnMainWindowKeyDown;
 
         UpdateToggleButtonStyle();
-        UpdateLegendaryButtonStyle();
+        UpdateLockButtonStyle();
         UpdateCurrentMapButtonStyle();
-        _lockToggleButton.Background = _overlayWindow.IsClickThrough ? YellowActive : YellowInactive;
 
+        _ = LoadCampaignsSafeAsync();
         _ = RefreshSafeAsync();
     }
 
@@ -124,13 +152,17 @@ public sealed class MainWindow : Window
         _overlayToggleButton.Click -= OnOverlayToggleClicked;
         _lockToggleButton.Click -= OnLockToggleClicked;
         _cornerButton.Click -= OnCornerClicked;
-        _legendaryOnlyButton.Click -= OnLegendaryOnlyClicked;
         _currentMapOnlyButton.Click -= OnCurrentMapOnlyClicked;
         _refreshButton.Click -= OnRefreshClicked;
-        _searchBox.TextChanged -= OnSearchTextChanged;
+        _itemSearchBox.TextChanged -= OnFilterChanged;
+        _locationSearchBox.TextChanged -= OnFilterChanged;
+        _rarityCombo.SelectionChanged -= OnFilterSelectionChanged;
+        _dlcCombo.SelectionChanged -= OnFilterSelectionChanged;
         _overlayWindow.ClickThroughChanged -= OnOverlayClickThroughChanged;
+        _overlaySettingsStore.SettingsChanged -= OnOverlaySettingsChanged;
         _locationProvider.LocationChanged -= OnLocationChanged;
         _locationProvider.StatusChanged -= OnStatusChanged;
+        KeyDown -= OnMainWindowKeyDown;
         base.OnClosed(e);
     }
 
@@ -186,7 +218,6 @@ public sealed class MainWindow : Window
         buttonStack.Children.Add(_overlayToggleButton);
         buttonStack.Children.Add(_lockToggleButton);
         buttonStack.Children.Add(_cornerButton);
-        buttonStack.Children.Add(_legendaryOnlyButton);
         buttonStack.Children.Add(_currentMapOnlyButton);
         buttonStack.Children.Add(_refreshButton);
 
@@ -251,13 +282,24 @@ public sealed class MainWindow : Window
 
     private Control BuildContent()
     {
-        var searchBar = new DockPanel { Margin = new Thickness(8, 8, 8, 6) };
+        var filterGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,150,210,80"),
+            ColumnSpacing = 8,
+            Margin = new Thickness(8, 8, 8, 6),
+        };
         Button clearButton = CreateYellowButton("CLEAR");
         clearButton.Click += OnClearClicked;
-        clearButton.Width = 80;
-        DockPanel.SetDock(clearButton, Dock.Right);
-        searchBar.Children.Add(clearButton);
-        searchBar.Children.Add(_searchBox);
+
+        filterGrid.Children.Add(_itemSearchBox);
+        Grid.SetColumn(_locationSearchBox, 1);
+        filterGrid.Children.Add(_locationSearchBox);
+        Grid.SetColumn(_rarityCombo, 2);
+        filterGrid.Children.Add(_rarityCombo);
+        Grid.SetColumn(_dlcCombo, 3);
+        filterGrid.Children.Add(_dlcCombo);
+        Grid.SetColumn(clearButton, 4);
+        filterGrid.Children.Add(clearButton);
 
         Control tableHeader = BuildTableHeader();
 
@@ -288,14 +330,90 @@ public sealed class MainWindow : Window
             Child = tableScroll,
         };
 
-        var dock = new DockPanel();
-        DockPanel.SetDock(searchBar, Dock.Top);
-        dock.Children.Add(searchBar);
-        dock.Children.Add(tableFrame);
+        var lootDock = new DockPanel { Background = PanelBackground };
+        DockPanel.SetDock(filterGrid, Dock.Top);
+        lootDock.Children.Add(filterGrid);
+        lootDock.Children.Add(tableFrame);
+
+        var tabContentHost = new ContentControl { Background = PanelBackground };
+        Button[] tabButtons = new Button[3];
+
+        void SelectTab(int index)
+        {
+            for (int i = 0; i < tabButtons.Length; i++)
+            {
+                bool isActive = i == index;
+                Button btn = tabButtons[i];
+                btn.Background = isActive ? YellowActive : RowAltBackground;
+                btn.Foreground = isActive ? DeepText : MutedText;
+                btn.BorderBrush = isActive ? PanelBorder : BevelBorder;
+                btn.FontWeight = isActive ? FontWeight.Bold : FontWeight.SemiBold;
+            }
+
+            switch (index)
+            {
+                case 0:
+                    tabContentHost.Content = lootDock;
+                    break;
+                case 1:
+                    _chatTabView.RefreshHeader();
+                    tabContentHost.Content = _chatTabView;
+                    break;
+                case 2:
+                    _settingsTabView.ReloadFromStore();
+                    tabContentHost.Content = _settingsTabView;
+                    break;
+            }
+        }
+
+        Button CreateTabButton(string label, int index)
+        {
+            var button = new Button
+            {
+                Content = label,
+                FontSize = 12,
+                Padding = new Thickness(18, 7),
+                CornerRadius = new CornerRadius(4, 4, 0, 0),
+                BorderThickness = new Thickness(1, 1, 1, 0),
+            };
+            button.Click += (_, _) => SelectTab(index);
+            return button;
+        }
+
+        tabButtons[0] = CreateTabButton("LOOT POOLS", 0);
+        tabButtons[1] = CreateTabButton("ECHO-AI CHAT", 1);
+        tabButtons[2] = CreateTabButton("SETTINGS", 2);
+
+        var tabStack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+        };
+        foreach (Button btn in tabButtons)
+        {
+            tabStack.Children.Add(btn);
+        }
+
+        var tabStrip = new Border
+        {
+            Background = HeaderBackground,
+            BorderBrush = BevelBorder,
+            BorderThickness = new Thickness(0, 0, 0, 2),
+            Padding = new Thickness(8, 8, 8, 0),
+            Child = tabStack,
+        };
+
+        var outerDock = new DockPanel { Background = PanelBackground };
+        DockPanel.SetDock(tabStrip, Dock.Top);
+        outerDock.Children.Add(tabStrip);
+        outerDock.Children.Add(tabContentHost);
+
+        SelectTab(0);
+
         return new Border
         {
             Background = PanelBackground,
-            Child = dock,
+            Child = outerDock,
         };
     }
 
@@ -346,11 +464,39 @@ public sealed class MainWindow : Window
         FontSize = 10,
     };
 
-    private static TextBox CreateSearchBox() => new()
+    private static TextBox CreateFilterBox(string watermark) => new()
     {
-        Watermark = "Search item, enemy, or location...",
-        Margin = new Thickness(0, 0, 8, 0),
+        Watermark = watermark,
         HorizontalAlignment = HorizontalAlignment.Stretch,
+    };
+
+    private static ComboBox CreateRarityCombo()
+    {
+        var combo = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = new RarityFilterOption[]
+            {
+                new(null, "All Rarities"),
+                new(Rarity.Rare, "Rare"),
+                new(Rarity.Epic, "Epic"),
+                new(Rarity.ETech, "E-Tech"),
+                new(Rarity.Unique, "Unique"),
+                new(Rarity.Legendary, "Legendary"),
+                new(Rarity.Seraph, "Seraph"),
+                new(Rarity.Pearlescent, "Pearlescent"),
+                new(Rarity.Effervescent, "Effervescent"),
+            },
+            SelectedIndex = 0,
+        };
+        return combo;
+    }
+
+    private static ComboBox CreateDlcCombo() => new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        ItemsSource = new DlcFilterOption[] { new(null, "All DLCs") },
+        SelectedIndex = 0,
     };
 
     private ItemsControl CreateItemsControl() => new()
@@ -463,21 +609,13 @@ public sealed class MainWindow : Window
     private void OnLockToggleClicked(object? sender, RoutedEventArgs e)
     {
         _overlayWindow.SetClickThrough(!_overlayWindow.IsClickThrough);
-        _lockToggleButton.Background = _overlayWindow.IsClickThrough ? YellowActive : YellowInactive;
-        _lockToggleButton.Content = _overlayWindow.IsClickThrough ? "UNLOCK OVERLAY" : "LOCK OVERLAY";
+        UpdateLockButtonStyle();
     }
 
     private void OnCornerClicked(object? sender, RoutedEventArgs e)
     {
         OverlayCorner next = _overlayWindow.CycleCorner();
         _cornerButton.Content = $"CORNER: {next}";
-    }
-
-    private void OnLegendaryOnlyClicked(object? sender, RoutedEventArgs e)
-    {
-        _legendaryOnly = !_legendaryOnly;
-        UpdateLegendaryButtonStyle();
-        ApplyFilter();
     }
 
     private void OnCurrentMapOnlyClicked(object? sender, RoutedEventArgs e)
@@ -494,21 +632,73 @@ public sealed class MainWindow : Window
 
     private void OnClearClicked(object? sender, RoutedEventArgs e)
     {
-        _searchBox.Text = string.Empty;
+        _suppressFilterReload = true;
+        try
+        {
+            _itemSearchBox.Text = string.Empty;
+            _locationSearchBox.Text = string.Empty;
+            _rarityCombo.SelectedIndex = 0;
+            _dlcCombo.SelectedIndex = 0;
+        }
+        finally
+        {
+            _suppressFilterReload = false;
+        }
+
+        _ = RefreshSafeAsync();
     }
 
-    private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
+    private void OnFilterChanged(object? sender, TextChangedEventArgs e)
     {
-        ApplyFilter();
+        if (!_suppressFilterReload)
+        {
+            _ = RefreshSafeAsync();
+        }
+    }
+
+    private void OnFilterSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_suppressFilterReload)
+        {
+            _ = RefreshSafeAsync();
+        }
+    }
+
+    private void OnOverlaySettingsChanged(object? sender, LinuxOverlaySettings settings)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateToggleButtonStyle();
+            UpdateLockButtonStyle();
+        });
+    }
+
+    private void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox)
+        {
+            return;
+        }
+
+        LinuxOverlaySettings settings = _overlaySettingsStore.Current;
+        if (settings.ToggleOverlayHotkey.Matches(e.KeyModifiers, e.Key))
+        {
+            e.Handled = true;
+            _overlayOn = !_overlayOn;
+            UpdateToggleButtonStyle();
+            _overlayWindow.SetOverlayVisible(_overlayOn);
+        }
+        else if (settings.ToggleLockHotkey.Matches(e.KeyModifiers, e.Key))
+        {
+            e.Handled = true;
+            _overlayWindow.SetClickThrough(!_overlayWindow.IsClickThrough);
+            UpdateLockButtonStyle();
+        }
     }
 
     private void OnOverlayClickThroughChanged(object? sender, bool enabled)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            _lockToggleButton.Background = enabled ? YellowActive : YellowInactive;
-            _lockToggleButton.Content = enabled ? "UNLOCK OVERLAY" : "LOCK OVERLAY";
-        });
+        Dispatcher.UIThread.Post(UpdateLockButtonStyle);
     }
 
     private void OnLocationChanged(object? sender, GameLocation location)
@@ -537,13 +727,17 @@ public sealed class MainWindow : Window
 
     private void UpdateToggleButtonStyle()
     {
-        _overlayToggleButton.Content = _overlayOn ? "OVERLAY: ON" : "OVERLAY: OFF";
+        string key = _overlaySettingsStore.Current.ToggleOverlayHotkey.FormatDisplay().ToUpperInvariant();
+        _overlayToggleButton.Content = _overlayOn ? $"OVERLAY: ON [{key}]" : $"OVERLAY: OFF [{key}]";
         _overlayToggleButton.Background = _overlayOn ? YellowActive : YellowInactive;
     }
 
-    private void UpdateLegendaryButtonStyle()
+    private void UpdateLockButtonStyle()
     {
-        _legendaryOnlyButton.Background = _legendaryOnly ? YellowActive : YellowInactive;
+        string key = _overlaySettingsStore.Current.ToggleLockHotkey.FormatDisplay().ToUpperInvariant();
+        bool locked = _overlayWindow.IsClickThrough;
+        _lockToggleButton.Content = locked ? $"UNLOCK OVERLAY [{key}]" : $"LOCK OVERLAY [{key}]";
+        _lockToggleButton.Background = locked ? YellowActive : YellowInactive;
     }
 
     private void UpdateCurrentMapButtonStyle()
@@ -551,30 +745,51 @@ public sealed class MainWindow : Window
         _currentMapOnlyButton.Background = _currentMapOnly ? YellowActive : YellowInactive;
     }
 
+    private async Task LoadCampaignsSafeAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            IReadOnlyList<CampaignInfo> campaigns = await _repository.GetCampaignsAsync(cts.Token).ConfigureAwait(true);
+
+            var options = new List<DlcFilterOption>(campaigns.Count + 1)
+            {
+                new(null, "All DLCs"),
+            };
+            foreach (CampaignInfo campaign in campaigns)
+            {
+                options.Add(new DlcFilterOption(campaign.Code, campaign.DisplayName));
+            }
+
+            _suppressFilterReload = true;
+            try
+            {
+                _dlcCombo.ItemsSource = options;
+                _dlcCombo.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressFilterReload = false;
+            }
+        }
+        catch (Exception ex)
+        {
+#pragma warning disable CA1848
+            _logger.LogError(ex, "Failed to load DLC campaigns.");
+#pragma warning restore CA1848
+        }
+    }
+
     private void ApplyFilter()
     {
-        string query = _searchBox.Text?.Trim() ?? string.Empty;
         _rows.Clear();
 
         int visibleIndex = 0;
         foreach (MainDropRow row in _allRows)
         {
-            if (_legendaryOnly && row.Rarity < Rarity.Legendary)
-            {
-                continue;
-            }
-
             if (_currentMapOnly
                 && !string.IsNullOrEmpty(_currentMapCode)
                 && !string.Equals(row.MapCode, _currentMapCode, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (query.Length > 0
-                && !row.ItemName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                && !row.EnemyName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                && !row.LocationName.Contains(query, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -609,8 +824,17 @@ public sealed class MainWindow : Window
 
     private async Task RefreshAsync(CancellationToken ct)
     {
+        Rarity? exactRarity = (_rarityCombo.SelectedItem as RarityFilterOption)?.Value;
+        string? campaignCode = (_dlcCombo.SelectedItem as DlcFilterOption)?.Code;
+        var filter = new DropSearchFilter(
+            ItemName: _itemSearchBox.Text?.Trim(),
+            LocationName: _locationSearchBox.Text?.Trim(),
+            ExactRarity: exactRarity,
+            CampaignCode: campaignCode,
+            MinRarity: Rarity.Common);
+
         IReadOnlyList<DropEntry> drops = await _repository
-            .SearchAsync(null, Rarity.Common, ct)
+            .SearchFilteredAsync(filter, ct)
             .ConfigureAwait(true);
 
         IReadOnlyList<DropEntry> huntDrops = await _repository

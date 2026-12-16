@@ -19,6 +19,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\BorderlandsItemPoolHelper.App\gamehook.json" Link="gamehook.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\gemini.apikey.example.txt" Link="gemini.apikey.example.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\groq.apikey.example.txt" Link="groq.apikey.example.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\database\**\*.sql" LinkBase="database" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

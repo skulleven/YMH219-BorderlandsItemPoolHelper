@@ -224,6 +224,50 @@ public sealed class ChatGuardrailsAndContextTests
         Assert.Null(GeminiApiKeyStore.ParseKeyFromText("GROQ_API_KEY=PASTE_YOUR_GROQ_API_KEY_HERE"));
     }
 
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(9, 10)]
+    [InlineData(10, 10)]
+    [InlineData(120, 120)]
+    [InlineData(300, 300)]
+    [InlineData(600, 600)]
+    [InlineData(999, 600)]
+    public void GeminiApiKeyStore_ClampTimeoutSeconds_ClampsToValidRange(int input, int expected)
+    {
+        Assert.Equal(expected, GeminiApiKeyStore.ClampTimeoutSeconds(input));
+    }
+
+    [Fact]
+    public void GeminiApiKeyStore_RequestTimeout_DefaultsTo300AndPersists()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"bl2_timeout_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var firstStore = new GeminiApiKeyStore(tempDir);
+            Assert.Equal(300, firstStore.GetRequestTimeoutSeconds());
+
+            firstStore.SaveRequestTimeoutSeconds(90);
+            Assert.Equal(90, new GeminiApiKeyStore(tempDir).GetRequestTimeoutSeconds());
+
+            firstStore.SaveRequestTimeoutSeconds(5);
+            Assert.Equal(10, new GeminiApiKeyStore(tempDir).GetRequestTimeoutSeconds());
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
     [Fact]
     public void GeminiChatService_StripThinkBlocks_RemovesReasoningTagsCleanly()
     {

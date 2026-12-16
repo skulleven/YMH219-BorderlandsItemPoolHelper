@@ -25,6 +25,7 @@ public sealed class SettingsTabControl : XtraUserControl
     private readonly LabelControl _lblOverlayStatus;
 
     private readonly ComboBoxEdit _cmbProvider;
+    private readonly SpinEdit _spnTimeoutSeconds;
     private readonly TextEdit _txtGeminiKey;
     private readonly SimpleButton _btnSaveGemini;
     private readonly SimpleButton _btnClearGemini;
@@ -77,7 +78,7 @@ public sealed class SettingsTabControl : XtraUserControl
             out _trkOpacity,
             out _lblOpacityValue,
             out _lblOverlayStatus);
-        EchoPanelControl providerPanel = CreateProviderPanel(out _cmbProvider);
+        EchoPanelControl providerPanel = CreateProviderPanel(out _cmbProvider, out _spnTimeoutSeconds);
         EchoPanelControl geminiPanel = CreateKeyPanel(
             "GOOGLE AI STUDIO API KEY (GEMINI 3.6 FLASH)",
             "PASTE YOUR GOOGLE AI STUDIO API KEY...",
@@ -103,6 +104,7 @@ public sealed class SettingsTabControl : XtraUserControl
         _trkOpacity.EditValueChanged += OnOpacityChanged;
 
         _cmbProvider.SelectedIndexChanged += OnProviderChanged;
+        _spnTimeoutSeconds.EditValueChanged += OnTimeoutChanged;
         _btnSaveGemini.Click += OnSaveGeminiClick;
         _btnClearGemini.Click += OnClearGeminiClick;
         _btnSaveGroq.Click += OnSaveGroqClick;
@@ -156,6 +158,7 @@ public sealed class SettingsTabControl : XtraUserControl
             _trkOpacity.EditValueChanged -= OnOpacityChanged;
 
             _cmbProvider.SelectedIndexChanged -= OnProviderChanged;
+            _spnTimeoutSeconds.EditValueChanged -= OnTimeoutChanged;
             _btnSaveGemini.Click -= OnSaveGeminiClick;
             _btnClearGemini.Click -= OnClearGeminiClick;
             _btnSaveGroq.Click -= OnSaveGroqClick;
@@ -373,12 +376,12 @@ public sealed class SettingsTabControl : XtraUserControl
         return row;
     }
 
-    private static EchoPanelControl CreateProviderPanel(out ComboBoxEdit combo)
+    private static EchoPanelControl CreateProviderPanel(out ComboBoxEdit combo, out SpinEdit timeoutSpin)
     {
         var panel = new EchoPanelControl
         {
             Dock = DockStyle.Top,
-            Height = 84,
+            Height = 126,
             GradientTop = BorderlandsTheme.EchoTeal,
             GradientBottom = BorderlandsTheme.EchoDeep,
             ChamferSize = 10,
@@ -386,7 +389,7 @@ public sealed class SettingsTabControl : XtraUserControl
             Padding = new Padding(14, 10, 14, 10),
         };
 
-        var label = CreateSectionLabel("ACTIVE AI SERVICE");
+        var label = CreateSectionLabel("ACTIVE AI SERVICE & TIMEOUT");
 
         combo = new ComboBoxEdit
         {
@@ -397,6 +400,57 @@ public sealed class SettingsTabControl : XtraUserControl
         combo.Properties.Items.Add(new ProviderOption(LlmProvider.Gemini, "Google AI Studio — Gemini 3.6 Flash (gemini-3.6-flash)"));
         combo.Properties.Items.Add(new ProviderOption(LlmProvider.Groq, "Groq — Qwen 3.8 27B (qwen/qwen3.8-27b)"));
 
+        var timeoutRow = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 30,
+            BackColor = Color.Transparent,
+        };
+
+        var lblTimeout = new LabelControl
+        {
+            Text = "REQUEST TIMEOUT (SEC):",
+            Dock = DockStyle.Left,
+            Width = 178,
+            AutoSizeMode = LabelAutoSizeMode.None,
+        };
+        lblTimeout.Appearance.Font = BorderlandsTheme.CreateBodyFont(9F, FontStyle.Bold);
+        lblTimeout.Appearance.ForeColor = BorderlandsTheme.TextPrimary;
+        lblTimeout.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        lblTimeout.Appearance.Options.UseFont = true;
+        lblTimeout.Appearance.Options.UseForeColor = true;
+        lblTimeout.Appearance.Options.UseTextOptions = true;
+
+        timeoutSpin = new SpinEdit
+        {
+            Dock = DockStyle.Left,
+            Width = 100,
+        };
+        BorderlandsTheme.ApplyTextEditStyle(timeoutSpin, "300");
+        timeoutSpin.Properties.MinValue = GeminiApiKeyStore.MinTimeoutSeconds;
+        timeoutSpin.Properties.MaxValue = GeminiApiKeyStore.MaxTimeoutSeconds;
+        timeoutSpin.Properties.Increment = 15;
+        timeoutSpin.Properties.IsFloatValue = false;
+
+        var lblHint = new LabelControl
+        {
+            Text = "   Range: 10s – 600s (default: 300s)",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None,
+        };
+        lblHint.Appearance.Font = BorderlandsTheme.CreateBodyFont(8.5F, FontStyle.Italic);
+        lblHint.Appearance.ForeColor = BorderlandsTheme.TextMuted;
+        lblHint.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        lblHint.Appearance.Options.UseFont = true;
+        lblHint.Appearance.Options.UseForeColor = true;
+        lblHint.Appearance.Options.UseTextOptions = true;
+
+        timeoutRow.Controls.Add(lblHint);
+        timeoutRow.Controls.Add(timeoutSpin);
+        timeoutRow.Controls.Add(lblTimeout);
+
+        panel.Controls.Add(timeoutRow);
+        panel.Controls.Add(CreateSpacer(8));
         panel.Controls.Add(combo);
         panel.Controls.Add(CreateSpacer(4));
         panel.Controls.Add(label);
@@ -548,6 +602,8 @@ public sealed class SettingsTabControl : XtraUserControl
         _suppressProviderChange = true;
         try
         {
+            _spnTimeoutSeconds.Value = GeminiApiKeyStore.ClampTimeoutSeconds(_chatService.RequestTimeoutSeconds);
+
             LlmProvider current = _chatService.ActiveProvider;
             for (int i = 0; i < _cmbProvider.Properties.Items.Count; i++)
             {
@@ -594,6 +650,17 @@ public sealed class SettingsTabControl : XtraUserControl
         }
 
         _chatService.SetActiveProvider(option.Provider);
+    }
+
+    private void OnTimeoutChanged(object? sender, EventArgs e)
+    {
+        if (_suppressProviderChange)
+        {
+            return;
+        }
+
+        int seconds = (int)Math.Round(_spnTimeoutSeconds.Value);
+        _chatService.SetRequestTimeoutSeconds(seconds);
     }
 
     private void OnSaveGeminiClick(object? sender, EventArgs e) =>

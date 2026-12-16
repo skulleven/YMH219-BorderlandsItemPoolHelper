@@ -72,6 +72,7 @@ public sealed partial class GeminiChatService : IDisposable
     private readonly object _historyLock = new();
     private readonly List<ChatTurn> _history = new();
     private LlmProvider _activeProvider;
+    private int _requestTimeoutSeconds;
     private bool _disposed;
 
     public GeminiChatService(
@@ -85,7 +86,7 @@ public sealed partial class GeminiChatService : IDisposable
             guardrails,
             contextRetriever,
             options?.Value ?? new GeminiChatOptions(),
-            new HttpClient { Timeout = TimeSpan.FromSeconds(Math.Max(5, options?.Value?.RequestTimeoutSeconds ?? 300)) },
+            new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
             ownsHttpClient: true,
             logger)
     {
@@ -108,11 +109,24 @@ public sealed partial class GeminiChatService : IDisposable
         _ownsHttpClient = ownsHttpClient;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _activeProvider = _keyStore.GetSelectedProvider();
+        _requestTimeoutSeconds = _keyStore.GetRequestTimeoutSeconds();
     }
 
     public event EventHandler<LlmProvider>? ActiveProviderChanged;
 
     public LlmProvider ActiveProvider => _activeProvider;
+
+    public int RequestTimeoutSeconds => Volatile.Read(ref _requestTimeoutSeconds);
+
+    public void SetRequestTimeoutSeconds(int seconds, bool persist = true)
+    {
+        int clamped = GeminiApiKeyStore.ClampTimeoutSeconds(seconds);
+        Volatile.Write(ref _requestTimeoutSeconds, clamped);
+        if (persist)
+        {
+            _keyStore.SaveRequestTimeoutSeconds(clamped);
+        }
+    }
 
     public bool IsApiKeyConfigured => _keyStore.HasConfiguredKey(_activeProvider);
 
@@ -491,12 +505,17 @@ public sealed partial class GeminiChatService : IDisposable
     {
         int maxAttempts = Math.Max(1, _options.MaxRetryAttempts);
         int initialDelayMs = Math.Max(1, _options.InitialRetryDelayMs);
-        int perAttemptSeconds = Math.Clamp(_options.PerAttemptTimeoutSeconds, 5, Math.Max(5, _options.RequestTimeoutSeconds));
+        int totalTimeoutSeconds = RequestTimeoutSeconds;
+        int perAttemptSeconds = Math.Clamp(_options.PerAttemptTimeoutSeconds, 5, Math.Max(5, totalTimeoutSeconds));
+
+        using CancellationTokenSource overallCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overallCts.CancelAfter(TimeSpan.FromSeconds(totalTimeoutSeconds));
 
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
+            overallCts.Token.ThrowIfCancellationRequested();
             bool lastAttempt = attempt >= maxAttempts - 1;
-            using CancellationTokenSource attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using CancellationTokenSource attemptCts = CancellationTokenSource.CreateLinkedTokenSource(overallCts.Token);
             attemptCts.CancelAfter(TimeSpan.FromSeconds(perAttemptSeconds));
 
             using HttpRequestMessage request = new(HttpMethod.Post, url)
@@ -520,7 +539,7 @@ public sealed partial class GeminiChatService : IDisposable
                     .SendAsync(request, HttpCompletionOption.ResponseContentRead, attemptCts.Token)
                     .ConfigureAwait(false);
             }
-            catch (TaskCanceledException) when (!ct.IsCancellationRequested && !lastAttempt)
+            catch (TaskCanceledException) when (!overallCts.IsCancellationRequested && !lastAttempt)
             {
                 int timeoutDelayMs = Math.Clamp(initialDelayMs * (1 << attempt), 1, 8000);
 #pragma warning disable CA1848

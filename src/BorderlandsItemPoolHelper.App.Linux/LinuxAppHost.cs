@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using BorderlandsItemPoolHelper.App.Linux.Chat;
+using BorderlandsItemPoolHelper.App.Linux.Wayland;
 using BorderlandsItemPoolHelper.Core;
 using BorderlandsItemPoolHelper.Data;
 using BorderlandsItemPoolHelper.GameHook;
@@ -39,6 +41,10 @@ public static class LinuxAppHost
             .AddOptions<GameHookOptions>()
             .Bind(builder.Configuration.GetSection(GameHookOptions.SectionName));
 
+        builder.Services
+            .AddOptions<GeminiChatOptions>()
+            .Bind(builder.Configuration.GetSection(GeminiChatOptions.SectionName));
+
         string connectionString = ResolveConnectionString(builder.Configuration);
 
         builder.Services.AddSingleton(new SqliteConnectionFactory(connectionString));
@@ -46,6 +52,11 @@ public static class LinuxAppHost
         builder.Services.AddSingleton<IDropRepository, SqliteDropRepository>();
         builder.Services.AddSingleton<IProcessLocator, LinuxProtonProcessLocator>();
         builder.Services.AddSingleton<ILocationProvider, MemoryLocationProvider>();
+        builder.Services.AddSingleton<LinuxOverlaySettingsStore>();
+        builder.Services.AddSingleton<LinuxApiKeyStore>();
+        builder.Services.AddSingleton<ChatGuardrails>();
+        builder.Services.AddSingleton<LootContextRetriever>();
+        builder.Services.AddSingleton<LinuxChatService>();
 
         return builder.Build();
     }

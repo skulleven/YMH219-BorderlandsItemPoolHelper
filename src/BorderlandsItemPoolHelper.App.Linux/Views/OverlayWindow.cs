@@ -49,6 +49,7 @@ public sealed class OverlayWindow : Window
 
     private readonly IDropRepository _repository;
     private readonly ILocationProvider _locationProvider;
+    private readonly LinuxOverlaySettingsStore _settingsStore;
     private readonly ILogger<OverlayWindow> _logger;
     private readonly TextBlock _headerText;
     private readonly TextBlock _lockBadge;
@@ -63,10 +64,12 @@ public sealed class OverlayWindow : Window
     public OverlayWindow(
         IDropRepository repository,
         ILocationProvider locationProvider,
+        LinuxOverlaySettingsStore settingsStore,
         ILogger<OverlayWindow> logger)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _locationProvider = locationProvider ?? throw new ArgumentNullException(nameof(locationProvider));
+        _settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         CurrentMapCode = _locationProvider.CurrentMapCode;
@@ -77,6 +80,7 @@ public sealed class OverlayWindow : Window
         Topmost = true;
         Width = OverlayWidth;
         Height = OverlayHeight;
+        Opacity = LinuxOverlaySettings.ClampOpacity(_settingsStore.Current.Opacity);
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
 
@@ -97,6 +101,7 @@ public sealed class OverlayWindow : Window
 
         _locationProvider.LocationChanged += OnLocationChanged;
         _locationProvider.StatusChanged += OnStatusChanged;
+        _settingsStore.SettingsChanged += OnOverlaySettingsChanged;
 
         SetClickThrough(true);
     }
@@ -172,9 +177,10 @@ public sealed class OverlayWindow : Window
             WaylandOverlayInterop.ConfigureOverlayWindow(this, enabled, _logger);
         }
 
+        string lockKey = _settingsStore.Current.ToggleLockHotkey.FormatDisplay().ToUpperInvariant();
         _lockBadge.Text = enabled ? "LOCK" : "DRAG";
         _lockBadge.Background = enabled ? YellowActive : YellowInactive;
-        _headerText.Text = enabled ? "[LOCKED]" : "[DRAG]";
+        _headerText.Text = enabled ? "[LOCKED]" : $"[DRAG — {lockKey}]";
         Cursor = enabled ? new Cursor(StandardCursorType.Arrow) : new Cursor(StandardCursorType.SizeAll);
 
 #pragma warning disable CA1848
@@ -195,6 +201,7 @@ public sealed class OverlayWindow : Window
 
     public void CloseOverlay()
     {
+        _settingsStore.SettingsChanged -= OnOverlaySettingsChanged;
         _layerShell?.Dispose();
         if (IsVisible)
         {
@@ -205,6 +212,35 @@ public sealed class OverlayWindow : Window
             _locationProvider.LocationChanged -= OnLocationChanged;
             _locationProvider.StatusChanged -= OnStatusChanged;
         }
+    }
+
+    public static void ApplyOpacityToBgraBuffer(Span<byte> bgra, double opacity)
+    {
+        double clamped = LinuxOverlaySettings.ClampOpacity(opacity);
+        if (clamped >= 0.999)
+        {
+            return;
+        }
+
+        for (int i = 0; i < bgra.Length; i++)
+        {
+            bgra[i] = (byte)Math.Clamp((int)Math.Round(bgra[i] * clamped), 0, 255);
+        }
+    }
+
+    private void OnOverlaySettingsChanged(object? sender, LinuxOverlaySettings settings)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            double opacity = LinuxOverlaySettings.ClampOpacity(settings.Opacity);
+            Opacity = opacity;
+            string lockKey = settings.ToggleLockHotkey.FormatDisplay().ToUpperInvariant();
+            _headerText.Text = IsClickThrough ? "[LOCKED]" : $"[DRAG — {lockKey}]";
+            if (_layerShell is not null && _overlayVisible)
+            {
+                PresentToLayerShell();
+            }
+        });
     }
 
     public async Task RefreshAsync(CancellationToken ct)
@@ -315,6 +351,7 @@ public sealed class OverlayWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _settingsStore.SettingsChanged -= OnOverlaySettingsChanged;
         _locationProvider.LocationChanged -= OnLocationChanged;
         _locationProvider.StatusChanged -= OnStatusChanged;
         _layerShell?.Dispose();
@@ -348,6 +385,7 @@ public sealed class OverlayWindow : Window
                 }
             }
 
+            ApplyOpacityToBgraBuffer(_frameBuffer, _settingsStore.Current.Opacity);
             int nonZeroAlphaPixels = CountNonZeroAlphaPixels(_frameBuffer);
             bool presented = _layerShell.PresentBgraFrame(_frameBuffer, OverlayWidth, OverlayHeight);
 #pragma warning disable CA1848
