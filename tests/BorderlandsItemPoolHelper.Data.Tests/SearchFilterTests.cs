@@ -165,5 +165,26 @@ public sealed class SearchFilterTests : IAsyncLifetime
 
         Assert.Empty(mismatched);
     }
+
+    [Theory]
+    [InlineData("grass_lynchwood_p")]
+    [InlineData("GRASS_LYNCHWOOD_P")]
+    [InlineData("Grass_Lynchwood_P")]
+    public async Task GetDropsForMapAsync_MatchesMapCodeCaseInsensitively(string mapCode)
+    {
+        IReadOnlyList<DropEntry> drops = await _repository.GetDropsForMapAsync(
+            mapCode,
+            Rarity.Legendary,
+            CancellationToken.None);
+
+        Assert.NotEmpty(drops);
+        Assert.All(drops, drop =>
+        {
+            Assert.True(
+                drop.Rarity >= Rarity.Legendary,
+                $"Expected Legendary+ rarity but got {drop.Rarity} for item '{drop.ItemName}'.");
+            Assert.Equal("Grass_Lynchwood_P", drop.MapCode);
+        });
+    }
 }
 

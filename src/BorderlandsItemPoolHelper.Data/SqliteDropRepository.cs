@@ -30,14 +30,14 @@ public sealed class SqliteDropRepository : IDropRepository
             SELECT item_id, item_name, rarity, item_type, manufacturer, enemy_id, enemy_name,
                    enemy_kind, map_code, location_name, pool_drop_chance, item_drop_chance, verification
             FROM v_item_drop_chance
-            WHERE map_code = @map_code AND rarity_rank >= @min_rarity_rank
+            WHERE LOWER(map_code) = LOWER(@map_code) AND rarity_rank >= @min_rarity_rank
             ORDER BY item_drop_chance DESC, item_name ASC, enemy_name ASC;
             """;
 
         await using SqliteConnection connection = await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = sql;
-        command.Parameters.AddWithValue("@map_code", mapCode);
+        command.Parameters.AddWithValue("@map_code", mapCode.Trim());
         command.Parameters.AddWithValue("@min_rarity_rank", ToRarityRank(minRarity));
 
         IReadOnlyList<DropEntry> results = await ReadDropEntriesAsync(command, ct).ConfigureAwait(false);

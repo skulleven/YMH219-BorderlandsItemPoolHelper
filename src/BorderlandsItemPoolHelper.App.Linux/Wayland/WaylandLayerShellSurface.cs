@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 
 namespace BorderlandsItemPoolHelper.App.Linux.Wayland;
@@ -17,13 +18,7 @@ public enum OverlayCorner
 public sealed class WaylandLayerShellSurface : IDisposable
 {
     private const uint DisplayId = 1;
-    private const uint RegistryId = 2;
-    private const uint CallbackId = 3;
-    private const uint CompositorId = 4;
-    private const uint ShmId = 5;
-    private const uint LayerShellId = 6;
-    private const uint SurfaceId = 7;
-    private const uint LayerSurfaceId = 8;
+    private const uint SeatCapabilityPointer = 1;
 
     private const uint AnchorTop = 1;
     private const uint AnchorBottom = 2;
@@ -31,6 +26,9 @@ public sealed class WaylandLayerShellSurface : IDisposable
     private const uint AnchorRight = 8;
     private const uint LayerOverlay = 3;
     private const uint FormatArgb8888 = 0;
+    private const uint BtnLeft = 272;
+    private const uint ButtonStateReleased = 0;
+    private const uint ButtonStatePressed = 1;
 
     private readonly ILogger _logger;
     private readonly object _sync = new();
@@ -47,7 +45,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
     private int _activeSlot;
     private byte[]? _lastFrame;
 
-    private uint _nextId = 9;
+    private uint _nextId = 2;
+    private uint _registryId;
+    private uint _callbackId;
+    private uint _compositorId;
+    private uint _shmId;
+    private uint _layerShellId;
+    private uint _surfaceId;
+    private uint _layerSurfaceId;
+    private uint _seatId;
+    private uint _pointerId;
     private int _width;
     private int _height;
     private OverlayCorner _corner;
@@ -56,6 +63,15 @@ public sealed class WaylandLayerShellSurface : IDisposable
     private bool _visible = true;
     private bool _connectionLost;
     private bool _disposed;
+    private bool _useFreePosition;
+    private int _freeMarginLeft;
+    private int _freeMarginTop;
+    private int _pointerX;
+    private int _pointerY;
+    private bool _isDragging;
+    private int _dragAnchorX;
+    private int _dragAnchorY;
+    private Thread? _eventThread;
 
     private WaylandLayerShellSurface(
         ILogger logger,
@@ -133,6 +149,13 @@ public sealed class WaylandLayerShellSurface : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(corner)),
     };
 
+    public static int FixedToInt(int wlFixed) => wlFixed >> 8;
+
+    public static bool HasPointerCapability(uint seatCapabilities) => (seatCapabilities & SeatCapabilityPointer) != 0;
+
+    public static (int Left, int Top) ApplyDragDelta(int currentLeft, int currentTop, int dx, int dy) =>
+        (Math.Max(0, currentLeft + dx), Math.Max(0, currentTop + dy));
+
     public static WaylandLayerShellSurface? TryCreate(
         int width,
         int height,
@@ -179,8 +202,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
                 return null;
             }
 
+            surface.StartEventLoop();
+
 #pragma warning disable CA1848
-            logger.LogInformation("Wayland: zwlr_layer_shell_v1 LAYER_OVERLAY initialized ({Width}x{Height}, corner={Corner}).", width, height, corner);
+            logger.LogInformation(
+                "Wayland: zwlr_layer_shell_v1 LAYER_OVERLAY initialized ({Width}x{Height}, corner={Corner}, seat={Seat}, pointer={Pointer}).",
+                width,
+                height,
+                corner,
+                surface._seatId != 0,
+                surface._pointerId != 0);
 #pragma warning restore CA1848
             return surface;
         }
@@ -212,6 +243,15 @@ public sealed class WaylandLayerShellSurface : IDisposable
             }
 
             _clickThrough = enabled;
+            if (enabled)
+            {
+                _isDragging = false;
+            }
+
+#pragma warning disable CA1848
+            _logger.LogInformation("Wayland: SetClickThrough({Enabled}) (seat={HasSeat}, pointer={HasPointer}).", enabled, _seatId != 0, _pointerId != 0);
+#pragma warning restore CA1848
+
             if (!_visible)
             {
                 return;
@@ -237,6 +277,8 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
             _corner = corner;
             _margin = margin;
+            _useFreePosition = false;
+            _isDragging = false;
             ExecuteWithReconnectLocked(() =>
             {
                 ApplyAnchorAndMarginsLocked();
@@ -330,6 +372,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
     public void Dispose()
     {
+        Thread? eventThread;
         lock (_sync)
         {
             if (_disposed)
@@ -337,8 +380,15 @@ public sealed class WaylandLayerShellSurface : IDisposable
                 return;
             }
 
-            _disposed = true;
+            Volatile.Write(ref _disposed, true);
+            eventThread = _eventThread;
+            _eventThread = null;
             CloseConnectionLocked();
+        }
+
+        if (eventThread is not null && !ReferenceEquals(Thread.CurrentThread, eventThread))
+        {
+            eventThread.Join(200);
         }
     }
 
@@ -391,7 +441,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
         _socketPath = path;
         _socketFd = fd;
         _receiveCount = 0;
-        _nextId = 9;
+        _nextId = 2;
         _connectionLost = false;
 
         if (!InitializeLocked())
@@ -412,6 +462,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
         _bufferIds[1] = 0;
         _frameBytes = 0;
         _activeSlot = 0;
+        _registryId = 0;
+        _callbackId = 0;
+        _compositorId = 0;
+        _shmId = 0;
+        _layerShellId = 0;
+        _surfaceId = 0;
+        _layerSurfaceId = 0;
+        _seatId = 0;
+        _pointerId = 0;
+        _isDragging = false;
 
         if (_shmMap != nint.Zero)
         {
@@ -467,17 +527,22 @@ public sealed class WaylandLayerShellSurface : IDisposable
 
     private bool InitializeLocked()
     {
+        _nextId = 2;
+        _registryId = AllocateIdLocked();
+        _callbackId = AllocateIdLocked();
+
         var writer = new WaylandMessageWriter();
-        writer.WriteUInt(RegistryId);
+        writer.WriteUInt(_registryId);
         SendLocked(writer.Build(DisplayId, 1), null);
 
-        writer.WriteUInt(CallbackId);
+        writer.WriteUInt(_callbackId);
         SendLocked(writer.Build(DisplayId, 0), null);
 
         uint compositorName = 0, compositorVer = 0;
         uint shmName = 0, shmVer = 0;
         uint layerShellName = 0, layerShellVer = 0;
-        bool sawCompositor = false, sawShm = false, sawLayerShell = false;
+        uint seatName = 0, seatVer = 0;
+        bool sawCompositor = false, sawShm = false, sawLayerShell = false, sawSeat = false;
 
         long deadline = Environment.TickCount64 + 2000;
         while (true)
@@ -508,7 +573,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
                     continue;
                 }
 
-                if (msg.ObjectId == RegistryId && msg.Opcode == 0)
+                if (msg.ObjectId == _registryId && msg.Opcode == 0)
                 {
                     int offset = 0;
                     uint name = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
@@ -532,8 +597,14 @@ public sealed class WaylandLayerShellSurface : IDisposable
                         layerShellName = name;
                         layerShellVer = version;
                     }
+                    else if (iface == "wl_seat" && !sawSeat)
+                    {
+                        sawSeat = true;
+                        seatName = name;
+                        seatVer = version;
+                    }
                 }
-                else if (msg.ObjectId == CallbackId && msg.Opcode == 0)
+                else if (msg.ObjectId == _callbackId && msg.Opcode == 0)
                 {
                     if (!sawCompositor || !sawShm || !sawLayerShell)
                     {
@@ -547,7 +618,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
                         return false;
                     }
 
-                    return BindAndCreateLocked(compositorName, compositorVer, shmName, shmVer, layerShellName, layerShellVer);
+                    return BindAndCreateLocked(
+                        compositorName,
+                        compositorVer,
+                        shmName,
+                        shmVer,
+                        layerShellName,
+                        layerShellVer,
+                        sawSeat,
+                        seatName,
+                        seatVer);
                 }
             }
         }
@@ -559,35 +639,53 @@ public sealed class WaylandLayerShellSurface : IDisposable
         uint shmName,
         uint shmVer,
         uint layerShellName,
-        uint layerShellVer)
+        uint layerShellVer,
+        bool sawSeat,
+        uint seatName,
+        uint seatVer)
     {
         var writer = new WaylandMessageWriter();
 
-        BindGlobalLocked(writer, compositorName, "wl_compositor", Math.Min(compositorVer, 4u), CompositorId);
-        BindGlobalLocked(writer, shmName, "wl_shm", Math.Min(shmVer, 1u), ShmId);
-        BindGlobalLocked(writer, layerShellName, "zwlr_layer_shell_v1", Math.Min(layerShellVer, 4u), LayerShellId);
+        // Allocate every Wayland client object ID strictly sequentially (no gaps)
+        // in the exact order sent on the wire to satisfy libwayland-server's wl_map.
+        _compositorId = AllocateIdLocked();
+        BindGlobalLocked(writer, compositorName, "wl_compositor", Math.Min(compositorVer, 4u), _compositorId);
 
-        writer.WriteUInt(SurfaceId);
-        SendLocked(writer.Build(CompositorId, 0), null);
+        _shmId = AllocateIdLocked();
+        BindGlobalLocked(writer, shmName, "wl_shm", Math.Min(shmVer, 1u), _shmId);
 
-        writer.WriteUInt(LayerSurfaceId);
-        writer.WriteUInt(SurfaceId);
+        _layerShellId = AllocateIdLocked();
+        BindGlobalLocked(writer, layerShellName, "zwlr_layer_shell_v1", Math.Min(layerShellVer, 4u), _layerShellId);
+
+        _surfaceId = AllocateIdLocked();
+        writer.WriteUInt(_surfaceId);
+        SendLocked(writer.Build(_compositorId, 0), null);
+
+        _layerSurfaceId = AllocateIdLocked();
+        writer.WriteUInt(_layerSurfaceId);
+        writer.WriteUInt(_surfaceId);
         writer.WriteUInt(0);
         writer.WriteUInt(LayerOverlay);
         writer.WriteString("borderlands-echo-overlay");
-        SendLocked(writer.Build(LayerShellId, 0), null);
+        SendLocked(writer.Build(_layerShellId, 0), null);
+
+        if (sawSeat)
+        {
+            _seatId = AllocateIdLocked();
+            BindGlobalLocked(writer, seatName, "wl_seat", Math.Min(seatVer, 5u), _seatId);
+        }
 
         writer.WriteUInt((uint)_width);
         writer.WriteUInt((uint)_height);
-        SendLocked(writer.Build(LayerSurfaceId, 0), null);
+        SendLocked(writer.Build(_layerSurfaceId, 0), null);
 
         ApplyAnchorAndMarginsLocked();
 
         writer.WriteInt(-1);
-        SendLocked(writer.Build(LayerSurfaceId, 2), null);
+        SendLocked(writer.Build(_layerSurfaceId, 2), null);
 
         writer.WriteUInt(0);
-        SendLocked(writer.Build(LayerSurfaceId, 4), null);
+        SendLocked(writer.Build(_layerSurfaceId, 4), null);
 
         ApplyInputRegionLocked(_clickThrough);
         CommitSurfaceLocked();
@@ -675,7 +773,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
         var writer = new WaylandMessageWriter();
         writer.WriteUInt(poolId);
         writer.WriteInt(totalBytes);
-        SendLocked(writer.Build(ShmId, 0), _shmFd);
+        SendLocked(writer.Build(_shmId, 0), _shmFd);
 
         CreateShmBufferLocked(writer, poolId, _bufferIds[0], 0, width, height);
         CreateShmBufferLocked(writer, poolId, _bufferIds[1], frameBytes, width, height);
@@ -739,14 +837,27 @@ public sealed class WaylandLayerShellSurface : IDisposable
         writer.WriteString(iface);
         writer.WriteUInt(version);
         writer.WriteUInt(newId);
-        SendLocked(writer.Build(RegistryId, 0), null);
+        SendLocked(writer.Build(_registryId, 0), null);
     }
 
     private void ApplyAnchorAndMarginsLocked()
     {
         var writer = new WaylandMessageWriter();
+        if (_useFreePosition)
+        {
+            writer.WriteUInt(AnchorTop | AnchorLeft);
+            SendLocked(writer.Build(_layerSurfaceId, 1), null);
+
+            writer.WriteInt(_freeMarginTop);
+            writer.WriteInt(0);
+            writer.WriteInt(0);
+            writer.WriteInt(_freeMarginLeft);
+            SendLocked(writer.Build(_layerSurfaceId, 3), null);
+            return;
+        }
+
         writer.WriteUInt(GetAnchorMask(_corner));
-        SendLocked(writer.Build(LayerSurfaceId, 1), null);
+        SendLocked(writer.Build(_layerSurfaceId, 1), null);
 
         (int top, int right, int bottom, int left) = _corner switch
         {
@@ -760,7 +871,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
         writer.WriteInt(right);
         writer.WriteInt(bottom);
         writer.WriteInt(left);
-        SendLocked(writer.Build(LayerSurfaceId, 3), null);
+        SendLocked(writer.Build(_layerSurfaceId, 3), null);
     }
 
     private void ApplyInputRegionLocked(bool clickThrough)
@@ -770,17 +881,17 @@ public sealed class WaylandLayerShellSurface : IDisposable
         {
             uint regionId = AllocateIdLocked();
             writer.WriteUInt(regionId);
-            SendLocked(writer.Build(CompositorId, 1), null);
+            SendLocked(writer.Build(_compositorId, 1), null);
 
             writer.WriteUInt(regionId);
-            SendLocked(writer.Build(SurfaceId, 5), null);
+            SendLocked(writer.Build(_surfaceId, 5), null);
 
             SendSingleOpcodeLocked(regionId, 0);
         }
         else
         {
             writer.WriteUInt(0);
-            SendLocked(writer.Build(SurfaceId, 5), null);
+            SendLocked(writer.Build(_surfaceId, 5), null);
         }
     }
 
@@ -815,7 +926,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
                     continue;
                 }
 
-                if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 0)
+                if (msg.ObjectId == _layerSurfaceId && msg.Opcode == 0)
                 {
                     int offset = 0;
                     uint serial = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
@@ -837,7 +948,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
                     continue;
                 }
 
-                if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 0)
+                if (msg.ObjectId == _layerSurfaceId && msg.Opcode == 0)
                 {
                     int offset = 0;
                     uint serial = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
@@ -862,7 +973,7 @@ public sealed class WaylandLayerShellSurface : IDisposable
             return true;
         }
 
-        if (msg.ObjectId == LayerSurfaceId && msg.Opcode == 1)
+        if (msg.ObjectId == _layerSurfaceId && msg.Opcode == 1)
         {
 #pragma warning disable CA1848
             _logger.LogInformation("Wayland: compositor closed zwlr_layer_surface_v1; will reconnect on next frame.");
@@ -871,14 +982,204 @@ public sealed class WaylandLayerShellSurface : IDisposable
             return true;
         }
 
+        if (_seatId != 0 && msg.ObjectId == _seatId && msg.Opcode == 0)
+        {
+            if (msg.Payload.Length >= 4)
+            {
+                int offset = 0;
+                uint capabilities = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                if (HasPointerCapability(capabilities) && _pointerId == 0)
+                {
+                    _pointerId = AllocateIdLocked();
+                    var writer = new WaylandMessageWriter();
+                    writer.WriteUInt(_pointerId);
+                    SendLocked(writer.Build(_seatId, 0), null);
+#pragma warning disable CA1848
+                    _logger.LogInformation(
+                        "Wayland: bound wl_pointer (id={PointerId}) from wl_seat.capabilities=0x{Caps:X}.",
+                        _pointerId,
+                        capabilities);
+#pragma warning restore CA1848
+                }
+            }
+
+            return true;
+        }
+
+        if (_pointerId != 0 && msg.ObjectId == _pointerId)
+        {
+            HandlePointerEventLocked(msg);
+            return true;
+        }
+
         return false;
+    }
+
+    private void HandlePointerEventLocked(WaylandIncomingMessage msg)
+    {
+        int offset = 0;
+        switch (msg.Opcode)
+        {
+            case 0: // wl_pointer.enter(serial, surface, surface_x, surface_y)
+                if (msg.Payload.Length >= 16)
+                {
+                    _ = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    _ = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    _pointerX = FixedToInt(WaylandMessageReader.ReadInt(msg.Payload, ref offset));
+                    _pointerY = FixedToInt(WaylandMessageReader.ReadInt(msg.Payload, ref offset));
+                }
+
+                break;
+
+            case 1: // wl_pointer.leave(serial, surface)
+                _isDragging = false;
+                break;
+
+            case 2: // wl_pointer.motion(time, surface_x, surface_y)
+                if (msg.Payload.Length >= 12)
+                {
+                    _ = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    int x = FixedToInt(WaylandMessageReader.ReadInt(msg.Payload, ref offset));
+                    int y = FixedToInt(WaylandMessageReader.ReadInt(msg.Payload, ref offset));
+                    _pointerX = x;
+                    _pointerY = y;
+
+                    if (_isDragging && !_clickThrough && _visible)
+                    {
+                        int dx = x - _dragAnchorX;
+                        int dy = y - _dragAnchorY;
+                        if (dx != 0 || dy != 0)
+                        {
+                            (_freeMarginLeft, _freeMarginTop) = ApplyDragDelta(_freeMarginLeft, _freeMarginTop, dx, dy);
+                            _useFreePosition = true;
+                            ApplyAnchorAndMarginsLocked();
+                            CommitSurfaceLocked();
+                        }
+                    }
+                }
+
+                break;
+
+            case 3: // wl_pointer.button(serial, time, button, state)
+                if (msg.Payload.Length >= 16)
+                {
+                    _ = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    _ = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    uint button = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    uint state = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    if (button == BtnLeft)
+                    {
+                        if (state == ButtonStatePressed && !_clickThrough && _visible)
+                        {
+                            if (!_useFreePosition)
+                            {
+                                _freeMarginLeft = _corner is OverlayCorner.TopLeft or OverlayCorner.BottomLeft
+                                    ? _margin
+                                    : 400;
+                                _freeMarginTop = _corner is OverlayCorner.TopLeft or OverlayCorner.TopRight
+                                    ? _margin
+                                    : 200;
+                            }
+
+                            _isDragging = true;
+                            _dragAnchorX = _pointerX;
+                            _dragAnchorY = _pointerY;
+#pragma warning disable CA1848
+                            _logger.LogInformation(
+                                "Wayland: overlay drag started at local=({X},{Y}), origin=({Left},{Top}).",
+                                _pointerX,
+                                _pointerY,
+                                _freeMarginLeft,
+                                _freeMarginTop);
+#pragma warning restore CA1848
+                        }
+                        else if (state == ButtonStateReleased && _isDragging)
+                        {
+                            _isDragging = false;
+#pragma warning disable CA1848
+                            _logger.LogInformation(
+                                "Wayland: overlay drag ended at margin=({Left},{Top}).",
+                                _freeMarginLeft,
+                                _freeMarginTop);
+#pragma warning restore CA1848
+                        }
+                    }
+                }
+
+                break;
+        }
+    }
+
+    private void StartEventLoop()
+    {
+        if (_seatId == 0)
+        {
+            return;
+        }
+
+        var thread = new Thread(RunEventLoop)
+        {
+            Name = "WaylandLayerShellEvents",
+            IsBackground = true,
+        };
+        _eventThread = thread;
+        thread.Start();
+    }
+
+    private void RunEventLoop()
+    {
+        while (!Volatile.Read(ref _disposed))
+        {
+            int fd;
+            lock (_sync)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                fd = _socketFd;
+            }
+
+            if (fd < 0)
+            {
+                Thread.Sleep(50);
+                continue;
+            }
+
+            if (!WaitReadableFd(fd, 50))
+            {
+                continue;
+            }
+
+            lock (_sync)
+            {
+                if (_disposed || _socketFd != fd)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    DrainIncomingEventsLocked();
+                }
+                catch (IOException)
+                {
+                    _connectionLost = true;
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+            }
+        }
     }
 
     private void AckConfigureLocked(uint serial)
     {
         var writer = new WaylandMessageWriter();
         writer.WriteUInt(serial);
-        SendLocked(writer.Build(LayerSurfaceId, 6), null);
+        SendLocked(writer.Build(_layerSurfaceId, 6), null);
     }
 
     private void AttachAndDamageLocked(WaylandMessageWriter writer, uint bufferId, int width, int height)
@@ -886,16 +1187,16 @@ public sealed class WaylandLayerShellSurface : IDisposable
         writer.WriteUInt(bufferId);
         writer.WriteInt(0);
         writer.WriteInt(0);
-        SendLocked(writer.Build(SurfaceId, 1), null);
+        SendLocked(writer.Build(_surfaceId, 1), null);
 
         writer.WriteInt(0);
         writer.WriteInt(0);
         writer.WriteInt(width);
         writer.WriteInt(height);
-        SendLocked(writer.Build(SurfaceId, 2), null);
+        SendLocked(writer.Build(_surfaceId, 2), null);
     }
 
-    private void CommitSurfaceLocked() => SendSingleOpcodeLocked(SurfaceId, 6);
+    private void CommitSurfaceLocked() => SendSingleOpcodeLocked(_surfaceId, 6);
 
     private uint AllocateIdLocked() => _nextId++;
 
@@ -915,21 +1216,48 @@ public sealed class WaylandLayerShellSurface : IDisposable
         if (!LinuxWaylandNative.SendPacket(_socketFd, packet, attachedFd))
         {
             int errno = Marshal.GetLastPInvokeError();
+            DrainCompositorErrorsOnlyLocked();
             _connectionLost = true;
             throw new IOException($"Wayland: sendmsg failed (errno={errno}).");
         }
     }
 
-    private unsafe bool WaitReadable(int timeoutMs)
+    private void DrainCompositorErrorsOnlyLocked()
     {
-        if (_socketFd < 0)
+        while (WaitReadable(0) && ReadMoreLocked())
+        {
+            while (TryDequeueMessageLocked(out WaylandIncomingMessage msg))
+            {
+                if (msg.ObjectId == DisplayId && msg.Opcode == 0)
+                {
+                    int offset = 0;
+                    uint targetId = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    uint code = WaylandMessageReader.ReadUInt(msg.Payload, ref offset);
+                    string message = WaylandMessageReader.ReadString(msg.Payload, ref offset);
+#pragma warning disable CA1848
+                    _logger.LogError(
+                        "Wayland compositor protocol error on object {Obj} (code {Code}): {Message}",
+                        targetId,
+                        code,
+                        message);
+#pragma warning restore CA1848
+                }
+            }
+        }
+    }
+
+    private bool WaitReadable(int timeoutMs) => WaitReadableFd(_socketFd, timeoutMs);
+
+    private static unsafe bool WaitReadableFd(int fd, int timeoutMs)
+    {
+        if (fd < 0)
         {
             return false;
         }
 
         PollFd pfd = new()
         {
-            Fd = _socketFd,
+            Fd = fd,
             Events = LinuxWaylandNative.POLLIN,
             Revents = 0,
         };

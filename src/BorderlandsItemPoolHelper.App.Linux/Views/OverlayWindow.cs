@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using BorderlandsItemPoolHelper.App.Linux.Wayland;
 using BorderlandsItemPoolHelper.Core;
 using Microsoft.Extensions.Logging;
@@ -176,6 +177,14 @@ public sealed class OverlayWindow : Window
         _headerText.Text = enabled ? "[LOCKED]" : "[DRAG]";
         Cursor = enabled ? new Cursor(StandardCursorType.Arrow) : new Cursor(StandardCursorType.SizeAll);
 
+#pragma warning disable CA1848
+        _logger.LogInformation(
+            "Overlay SetClickThrough: enabled={Enabled}, backend={Backend}, visible={Visible}",
+            enabled,
+            BackendDescription,
+            _overlayVisible);
+#pragma warning restore CA1848
+
         if (_layerShell is not null && _overlayVisible)
         {
             PresentToLayerShell();
@@ -200,7 +209,7 @@ public sealed class OverlayWindow : Window
 
     public async Task RefreshAsync(CancellationToken ct)
     {
-        string? mapCode = CurrentMapCode ?? _locationProvider.CurrentMapCode;
+        string? mapCode = (_locationProvider.CurrentMapCode ?? CurrentMapCode)?.Trim();
         IReadOnlyList<DropEntry> huntDrops = await _repository.GetActiveHuntDropsAsync(ct).ConfigureAwait(false);
         IReadOnlyList<DropEntry> mapDrops = Array.Empty<DropEntry>();
         if (!string.IsNullOrEmpty(mapCode))
@@ -212,12 +221,32 @@ public sealed class OverlayWindow : Window
 
         IReadOnlyList<LinuxOverlayRow> combined = BuildRows(huntDrops, mapDrops, mapCode);
 
+        string sample = combined.Count == 0
+            ? "<none>"
+            : string.Join(
+                ", ",
+                FormatSampleRows(combined));
+
+#pragma warning disable CA1848
+        _logger.LogInformation(
+            "Overlay RefreshAsync: mapCode='{MapCode}', mapDrops={MapDrops}, huntDrops={HuntDrops}, combined={Combined}, sample=[{Sample}], visible={Visible}, layerShell={LayerShell}",
+            mapCode ?? "<none>",
+            mapDrops.Count,
+            huntDrops.Count,
+            combined.Count,
+            sample,
+            _overlayVisible,
+            _layerShell is not null);
+#pragma warning restore CA1848
+
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             CurrentMapCode = mapCode;
-            _locationText.Text = string.IsNullOrEmpty(mapCode)
-                ? $"HOOK: {_locationProvider.Status}"
-                : $"MAP: {mapCode}";
+            _locationText.Text = !string.IsNullOrEmpty(mapCode)
+                ? $"MAP: {mapCode} ({mapDrops.Count} map, {huntDrops.Count} hunt)"
+                : huntDrops.Count > 0
+                    ? $"HUNT LIST ({huntDrops.Count} items)"
+                    : $"HOOK: {_locationProvider.Status}";
 
             // Rebuild direct StackPanel children so offscreen RenderTargetBitmap renders every row
             // without requiring an active TemplatedControl / ItemsPresenter / ScrollViewer visual root.
@@ -303,6 +332,7 @@ public sealed class OverlayWindow : Window
         {
             var pixelSize = new PixelSize(OverlayWidth, OverlayHeight);
             var size = new Size(OverlayWidth, OverlayHeight);
+            InvalidateSubtree(_rootLayout);
             _rootLayout.Measure(size);
             _rootLayout.Arrange(new Rect(size));
             _rootLayout.UpdateLayout();
@@ -318,7 +348,19 @@ public sealed class OverlayWindow : Window
                 }
             }
 
-            _layerShell.PresentBgraFrame(_frameBuffer, OverlayWidth, OverlayHeight);
+            int nonZeroAlphaPixels = CountNonZeroAlphaPixels(_frameBuffer);
+            bool presented = _layerShell.PresentBgraFrame(_frameBuffer, OverlayWidth, OverlayHeight);
+#pragma warning disable CA1848
+            _logger.LogInformation(
+                "Overlay PresentToLayerShell: rowsHostChildren={Children}, rowsHostBounds={Bounds}, nonZeroAlphaPixels={NonZero}/{Total}, presented={Presented}, map='{Map}', clickThrough={ClickThrough}",
+                _rowsHost.Children.Count,
+                _rowsHost.Bounds,
+                nonZeroAlphaPixels,
+                OverlayWidth * OverlayHeight,
+                presented,
+                CurrentMapCode ?? "<none>",
+                IsClickThrough);
+#pragma warning restore CA1848
         }
         catch (Exception ex)
         {
@@ -612,14 +654,59 @@ public sealed class OverlayWindow : Window
         _ => Color.Parse("#FFFFFF"),
     };
 
+    private static void InvalidateSubtree(Visual visual)
+    {
+        if (visual is Layoutable layoutable)
+        {
+            layoutable.InvalidateMeasure();
+            layoutable.InvalidateArrange();
+        }
+
+        visual.InvalidateVisual();
+        foreach (Visual child in visual.GetVisualChildren())
+        {
+            InvalidateSubtree(child);
+        }
+    }
+
+    private static int CountNonZeroAlphaPixels(byte[] bgra)
+    {
+        int count = 0;
+        for (int i = 3; i < bgra.Length; i += 4)
+        {
+            if (bgra[i] != 0)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static IEnumerable<string> FormatSampleRows(IReadOnlyList<LinuxOverlayRow> rows)
+    {
+        int limit = Math.Min(rows.Count, 3);
+        for (int i = 0; i < limit; i++)
+        {
+            LinuxOverlayRow row = rows[i];
+            yield return $"{row.ItemName} ({(row.IsInCurrentLocation ? "MAP/BOLD" : "HUNT")})";
+        }
+    }
+
     private void OnLocationChanged(object? sender, GameLocation location)
     {
+#pragma warning disable CA1848
+        _logger.LogInformation("Overlay OnLocationChanged: '{Prev}' -> '{Next}'.", CurrentMapCode ?? "<none>", location.MapCode);
+#pragma warning restore CA1848
         CurrentMapCode = location.MapCode;
         _ = RefreshSafeAsync();
     }
 
     private void OnStatusChanged(object? sender, GameHookStatus status)
     {
+#pragma warning disable CA1848
+        _logger.LogInformation("Overlay OnStatusChanged: status={Status}, currentMap='{Map}'.", status, CurrentMapCode ?? "<none>");
+#pragma warning restore CA1848
         if (status is GameHookStatus.ProcessExited or GameHookStatus.WaitingForProcess)
         {
             CurrentMapCode = null;

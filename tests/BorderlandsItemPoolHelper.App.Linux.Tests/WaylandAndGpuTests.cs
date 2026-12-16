@@ -62,6 +62,49 @@ public sealed class WaylandAndGpuTests
     }
 
     [Theory]
+    [InlineData(0u, false)]
+    [InlineData(1u, true)]
+    [InlineData(2u, false)]
+    [InlineData(3u, true)]
+    [InlineData(4u, false)]
+    [InlineData(7u, true)]
+    public void WaylandLayerShellSurface_HasPointerCapability_ChecksPointerBit(uint capabilities, bool expected)
+    {
+        Assert.Equal(expected, WaylandLayerShellSurface.HasPointerCapability(capabilities));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(256, 1)]
+    [InlineData(25600, 100)]
+    [InlineData(-256, -1)]
+    [InlineData(-25600, -100)]
+    [InlineData(384, 1)]
+    [InlineData(-384, -2)]
+    public void WaylandLayerShellSurface_FixedToInt_Converts24_8FixedPoint(int wlFixed, int expected)
+    {
+        Assert.Equal(expected, WaylandLayerShellSurface.FixedToInt(wlFixed));
+    }
+
+    [Theory]
+    [InlineData(100, 100, 50, -30, 150, 70)]
+    [InlineData(10, 20, -50, -50, 0, 0)]
+    [InlineData(0, 0, 0, 0, 0, 0)]
+    [InlineData(200, 150, -200, 100, 0, 250)]
+    public void WaylandLayerShellSurface_ApplyDragDelta_ClampsNegativeMarginsToZero(
+        int currentLeft,
+        int currentTop,
+        int dx,
+        int dy,
+        int expectedLeft,
+        int expectedTop)
+    {
+        (int left, int top) = WaylandLayerShellSurface.ApplyDragDelta(currentLeft, currentTop, dx, dy);
+        Assert.Equal(expectedLeft, left);
+        Assert.Equal(expectedTop, top);
+    }
+
+    [Theory]
     [InlineData("0x8086", GpuVendor.Intel)]
     [InlineData("0x10de", GpuVendor.Nvidia)]
     [InlineData(" 0x10DE \n", GpuVendor.Nvidia)]
