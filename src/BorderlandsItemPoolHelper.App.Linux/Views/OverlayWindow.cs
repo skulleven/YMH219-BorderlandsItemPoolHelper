@@ -1,13 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -36,14 +33,17 @@ public sealed class OverlayWindow : Window
     private const int OverlayHeight = 520;
     private const int DefaultMargin = 24;
 
-    private static readonly IBrush PanelBackground = new SolidColorBrush(Color.Parse("#183242"));
-    private static readonly IBrush PanelBorder = new SolidColorBrush(Color.Parse("#0B161E"));
-    private static readonly IBrush BevelBorder = new SolidColorBrush(Color.Parse("#63C5E8"));
-    private static readonly IBrush HeaderRailBg = new SolidColorBrush(Color.Parse("#122633"));
-    private static readonly IBrush RowHighlightBg = new SolidColorBrush(Color.Parse("#1E3D50"));
+    // Translucent ECHO-net hologram brushes (premultiplied ARGB8888 on Wayland & transparent X11).
+    private static readonly IBrush PanelBackground = new SolidColorBrush(Color.Parse("#A6183242"));
+    private static readonly IBrush PanelBorder = new SolidColorBrush(Color.Parse("#D90B161E"));
+    private static readonly IBrush BevelBorder = new SolidColorBrush(Color.Parse("#CC63C5E8"));
+    private static readonly IBrush HeaderRailBg = new SolidColorBrush(Color.Parse("#C4122633"));
+    private static readonly IBrush RowHighlightBg = new SolidColorBrush(Color.Parse("#BD1E3D50"));
+    private static readonly IBrush OffMapRowBg = new SolidColorBrush(Color.Parse("#8C122633"));
     private static readonly IBrush YellowActive = new SolidColorBrush(Color.Parse("#FFCC00"));
     private static readonly IBrush YellowInactive = new SolidColorBrush(Color.Parse("#D4BC19"));
     private static readonly IBrush DeepText = new SolidColorBrush(Color.Parse("#101820"));
+    private static readonly IBrush CyanText = new SolidColorBrush(Color.Parse("#63C5E8"));
     private static readonly IBrush MutedCyan = new SolidColorBrush(Color.Parse("#B8D8E8"));
 
     private readonly IDropRepository _repository;
@@ -52,9 +52,8 @@ public sealed class OverlayWindow : Window
     private readonly TextBlock _headerText;
     private readonly TextBlock _lockBadge;
     private readonly TextBlock _locationText;
-    private readonly ItemsControl _itemsControl;
+    private readonly StackPanel _rowsHost;
     private readonly Control _rootLayout;
-    private readonly ObservableCollection<LinuxOverlayRow> _rows = new();
     private readonly WaylandLayerShellSurface? _layerShell;
     private readonly byte[] _frameBuffer = new byte[OverlayWidth * OverlayHeight * 4];
 
@@ -77,12 +76,13 @@ public sealed class OverlayWindow : Window
         Topmost = true;
         Width = OverlayWidth;
         Height = OverlayHeight;
+        Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
 
         _headerText = CreateHeaderText();
         _lockBadge = CreateBadgeText();
         _locationText = CreateLocationText(CurrentMapCode, _locationProvider.Status);
-        _itemsControl = CreateItemsControl();
+        _rowsHost = new StackPanel { Orientation = Orientation.Vertical, Spacing = 0 };
         _rootLayout = BuildLayout();
         Content = _rootLayout;
 
@@ -210,7 +210,7 @@ public sealed class OverlayWindow : Window
                 .ConfigureAwait(false);
         }
 
-        IReadOnlyList<LinuxOverlayRow> combined = BuildRows(huntDrops, mapDrops);
+        IReadOnlyList<LinuxOverlayRow> combined = BuildRows(huntDrops, mapDrops, mapCode);
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -219,10 +219,19 @@ public sealed class OverlayWindow : Window
                 ? $"HOOK: {_locationProvider.Status}"
                 : $"MAP: {mapCode}";
 
-            _rows.Clear();
-            foreach (LinuxOverlayRow row in combined)
+            // Rebuild direct StackPanel children so offscreen RenderTargetBitmap renders every row
+            // without requiring an active TemplatedControl / ItemsPresenter / ScrollViewer visual root.
+            _rowsHost.Children.Clear();
+            if (combined.Count == 0)
             {
-                _rows.Add(row);
+                _rowsHost.Children.Add(BuildEmptyStateView());
+            }
+            else
+            {
+                foreach (LinuxOverlayRow row in combined)
+                {
+                    _rowsHost.Children.Add(BuildRowView(row));
+                }
             }
 
             if (_layerShell is not null && _overlayVisible)
@@ -230,6 +239,49 @@ public sealed class OverlayWindow : Window
                 PresentToLayerShell();
             }
         });
+    }
+
+    public static IReadOnlyList<LinuxOverlayRow> BuildRows(
+        IReadOnlyList<DropEntry> huntDrops,
+        IReadOnlyList<DropEntry> mapDrops,
+        string? currentMapCode)
+    {
+        var seen = new HashSet<(int, int)>();
+        var boldRows = new List<LinuxOverlayRow>(mapDrops.Count);
+        var normalRows = new List<LinuxOverlayRow>(huntDrops.Count);
+
+        foreach (DropEntry entry in mapDrops)
+        {
+            if (seen.Add((entry.ItemId, entry.EnemyId)))
+            {
+                boldRows.Add(ToRow(entry, isInCurrentLocation: true));
+            }
+        }
+
+        foreach (DropEntry entry in huntDrops)
+        {
+            if (!seen.Add((entry.ItemId, entry.EnemyId)))
+            {
+                continue;
+            }
+
+            bool inCurrentMap = !string.IsNullOrEmpty(currentMapCode)
+                && string.Equals(entry.MapCode, currentMapCode, StringComparison.OrdinalIgnoreCase);
+
+            if (inCurrentMap)
+            {
+                boldRows.Add(ToRow(entry, isInCurrentLocation: true));
+            }
+            else
+            {
+                normalRows.Add(ToRow(entry, isInCurrentLocation: false));
+            }
+        }
+
+        var result = new List<LinuxOverlayRow>(boldRows.Count + normalRows.Count);
+        result.AddRange(boldRows);
+        result.AddRange(normalRows);
+        return result;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -274,32 +326,6 @@ public sealed class OverlayWindow : Window
             _logger.LogWarning(ex, "Wayland layer-shell frame presentation failed.");
 #pragma warning restore CA1848
         }
-    }
-
-    private static IReadOnlyList<LinuxOverlayRow> BuildRows(
-        IReadOnlyList<DropEntry> huntDrops,
-        IReadOnlyList<DropEntry> mapDrops)
-    {
-        var currentMap = new HashSet<(int, int)>();
-        var result = new List<LinuxOverlayRow>(huntDrops.Count + mapDrops.Count);
-
-        foreach (DropEntry entry in mapDrops)
-        {
-            currentMap.Add((entry.ItemId, entry.EnemyId));
-            result.Add(ToRow(entry, isInCurrentLocation: true));
-        }
-
-        foreach (DropEntry entry in huntDrops)
-        {
-            if (currentMap.Contains((entry.ItemId, entry.EnemyId)))
-            {
-                continue;
-            }
-
-            result.Add(ToRow(entry, isInCurrentLocation: false));
-        }
-
-        return result;
     }
 
     private static LinuxOverlayRow ToRow(DropEntry entry, bool isInCurrentLocation)
@@ -357,8 +383,8 @@ public sealed class OverlayWindow : Window
                 EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
                 GradientStops =
                 {
-                    new GradientStop(Color.Parse("#3887A4"), 0),
-                    new GradientStop(Color.Parse("#35657E"), 1),
+                    new GradientStop(Color.Parse("#B03887A4"), 0),
+                    new GradientStop(Color.Parse("#B035657E"), 1),
                 },
             },
             BorderBrush = PanelBorder,
@@ -424,20 +450,19 @@ public sealed class OverlayWindow : Window
 
         Control columnHeaders = BuildColumnHeaderRow();
 
-        var scroll = new ScrollViewer
+        var rowsContainer = new Border
         {
-            Content = _itemsControl,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Background = PanelBackground,
+            ClipToBounds = true,
+            Child = _rowsHost,
         };
 
-        var dock = new DockPanel { Background = PanelBackground };
+        var dock = new DockPanel { Background = Brushes.Transparent };
         DockPanel.SetDock(topBar, Dock.Top);
         DockPanel.SetDock(columnHeaders, Dock.Top);
         dock.Children.Add(topBar);
         dock.Children.Add(columnHeaders);
-        dock.Children.Add(scroll);
+        dock.Children.Add(rowsContainer);
         return dock;
     }
 
@@ -450,7 +475,7 @@ public sealed class OverlayWindow : Window
             var tb = new TextBlock
             {
                 Text = labels[i],
-                Foreground = BevelBorder,
+                Foreground = CyanText,
                 FontWeight = FontWeight.Bold,
                 FontSize = 10,
                 HorizontalAlignment = i < 2 ? HorizontalAlignment.Left : HorizontalAlignment.Right,
@@ -468,6 +493,16 @@ public sealed class OverlayWindow : Window
             Child = grid,
         };
     }
+
+    private static Control BuildEmptyStateView() => new TextBlock
+    {
+        Text = "No Legendary+ drops on this map. Check items in Hunt list.",
+        Foreground = MutedCyan,
+        FontSize = 10,
+        FontStyle = FontStyle.Italic,
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(8, 10),
+    };
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -500,7 +535,7 @@ public sealed class OverlayWindow : Window
     private static TextBlock CreateLocationText(string? mapCode, GameHookStatus status) => new()
     {
         Text = string.IsNullOrEmpty(mapCode) ? $"HOOK: {status}" : $"MAP: {mapCode}",
-        Foreground = BevelBorder,
+        Foreground = CyanText,
         FontWeight = FontWeight.SemiBold,
         FontSize = 11,
         TextTrimming = TextTrimming.CharacterEllipsis,
@@ -518,31 +553,20 @@ public sealed class OverlayWindow : Window
         TextAlignment = TextAlignment.Center,
     };
 
-    private ItemsControl CreateItemsControl() => new()
+    private static Control BuildRowView(LinuxOverlayRow row)
     {
-        ItemsSource = _rows,
-        ItemTemplate = new FuncDataTemplate<LinuxOverlayRow>((row, _) => BuildRowView(row)),
-    };
-
-    private static Control BuildRowView(LinuxOverlayRow? row)
-    {
-        if (row is null)
-        {
-            return new Panel();
-        }
-
         FontWeight weight = row.IsInCurrentLocation ? FontWeight.Bold : FontWeight.Normal;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,116,56,34,34") };
 
         AddCell(grid, 0, row.ItemName, new SolidColorBrush(RarityColor(row.Rarity)), weight, HorizontalAlignment.Left);
-        AddCell(grid, 1, row.EnemyDisplay, BevelBorder, weight, HorizontalAlignment.Left);
+        AddCell(grid, 1, row.EnemyDisplay, CyanText, weight, HorizontalAlignment.Left);
         AddCell(grid, 2, row.ChanceDisplay, MutedCyan, weight, HorizontalAlignment.Right);
         AddCell(grid, 3, row.Kills50.ToString(CultureInfo.InvariantCulture), MutedCyan, weight, HorizontalAlignment.Right);
         AddCell(grid, 4, row.Kills90.ToString(CultureInfo.InvariantCulture), MutedCyan, weight, HorizontalAlignment.Right);
 
         return new Border
         {
-            Background = row.IsInCurrentLocation ? RowHighlightBg : HeaderRailBg,
+            Background = row.IsInCurrentLocation ? RowHighlightBg : OffMapRowBg,
             BorderBrush = PanelBorder,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(6, 3),

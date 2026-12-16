@@ -1,8 +1,11 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using Avalonia;
 using BorderlandsItemPoolHelper.App.Linux.Gpu;
+using BorderlandsItemPoolHelper.App.Linux.Views;
 using BorderlandsItemPoolHelper.App.Linux.Wayland;
+using BorderlandsItemPoolHelper.Core;
 
 namespace BorderlandsItemPoolHelper.App.Linux.Tests;
 
@@ -156,6 +159,44 @@ public sealed class WaylandAndGpuTests
         Assert.NotNull(software.RenderingMode);
         Assert.Single(software.RenderingMode);
         Assert.Equal(X11RenderingMode.Software, software.RenderingMode[0]);
+    }
+
+    [Fact]
+    public void OverlayWindow_BuildRows_CombinesCurrentMapDropsBoldAndOffMapHuntNormal()
+    {
+        const string currentMapCode = "Grass_A_P";
+        DropEntry harold = new(
+            1, "Unkempt Harold", Rarity.Legendary, ItemType.Pistol, "Torgue",
+            10, "Savage Lee", EnemyKind.MiniBoss, "Grass_A_P", "Three Horns - Divide",
+            0.10m, 0.10m, Verification.Verified);
+        DropEntry bee = new(
+            2, "Bee", Rarity.Legendary, ItemType.Shield, "Hyperion",
+            20, "Hunter Hellquist", EnemyKind.Named, "Interlude_P", "Arid Nexus - Boneyard",
+            0.10m, 0.10m, Verification.Verified);
+
+        IReadOnlyList<LinuxOverlayRow> rows = OverlayWindow.BuildRows([harold, bee], [harold], currentMapCode);
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("Unkempt Harold", rows[0].ItemName);
+        Assert.True(rows[0].IsInCurrentLocation);
+        Assert.Equal("Bee", rows[1].ItemName);
+        Assert.False(rows[1].IsInCurrentLocation);
+        Assert.Contains("Arid Nexus - Boneyard", rows[1].EnemyDisplay, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OverlayWindow_BuildRows_HuntedNonLegendaryInCurrentMap_IsMarkedInCurrentLocation()
+    {
+        DropEntry badge = new(
+            3, "Sheriff's Badge", Rarity.Unique, ItemType.Relic, null,
+            30, "Sheriff of Lynchwood", EnemyKind.MiniBoss, "Grass_Lynchwood_P", "Lynchwood",
+            0.33m, 0.33m, Verification.Verified);
+
+        IReadOnlyList<LinuxOverlayRow> rows = OverlayWindow.BuildRows([badge], Array.Empty<DropEntry>(), "Grass_Lynchwood_P");
+
+        LinuxOverlayRow row = Assert.Single(rows);
+        Assert.Equal("Sheriff's Badge", row.ItemName);
+        Assert.True(row.IsInCurrentLocation);
     }
 }
 
