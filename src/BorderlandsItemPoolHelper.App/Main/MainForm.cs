@@ -42,6 +42,7 @@ public partial class MainForm : XtraForm
     private readonly ILocationProvider _locationProvider;
     private readonly OverlayForm _overlayForm;
     private readonly OverlayViewModel _overlayViewModel;
+    private readonly OverlaySettingsStore _overlaySettingsStore;
     private readonly ChatTabControl _chatTabControl;
     private readonly SettingsTabControl _settingsTabControl;
     private readonly ILogger<MainForm> _logger;
@@ -62,6 +63,7 @@ public partial class MainForm : XtraForm
         ILocationProvider locationProvider,
         OverlayForm overlayForm,
         OverlayViewModel overlayViewModel,
+        OverlaySettingsStore overlaySettingsStore,
         ChatTabControl chatTabControl,
         SettingsTabControl settingsTabControl,
         ILogger<MainForm> logger)
@@ -70,6 +72,7 @@ public partial class MainForm : XtraForm
         ArgumentNullException.ThrowIfNull(locationProvider);
         ArgumentNullException.ThrowIfNull(overlayForm);
         ArgumentNullException.ThrowIfNull(overlayViewModel);
+        ArgumentNullException.ThrowIfNull(overlaySettingsStore);
         ArgumentNullException.ThrowIfNull(chatTabControl);
         ArgumentNullException.ThrowIfNull(settingsTabControl);
         ArgumentNullException.ThrowIfNull(logger);
@@ -78,6 +81,7 @@ public partial class MainForm : XtraForm
         _locationProvider = locationProvider;
         _overlayForm = overlayForm;
         _overlayViewModel = overlayViewModel;
+        _overlaySettingsStore = overlaySettingsStore;
         _chatTabControl = chatTabControl;
         _settingsTabControl = settingsTabControl;
         _logger = logger;
@@ -89,6 +93,7 @@ public partial class MainForm : XtraForm
         _locationProvider.LocationChanged += OnLocationChanged;
         _overlayForm.VisibleChanged += OnOverlayStateChanged;
         _overlayForm.ClickThroughChanged += OnOverlayClickThroughChanged;
+        _overlaySettingsStore.SettingsChanged += OnOverlaySettingsChanged;
         Load += OnFormLoad;
     }
 
@@ -192,14 +197,21 @@ public partial class MainForm : XtraForm
             return;
         }
 
+        OverlaySettings settings = _overlaySettingsStore.Current;
+        string overlayKey = settings.ToggleOverlayHotkey.FormatDisplay().ToUpperInvariant();
+        string lockKey = settings.ToggleLockHotkey.FormatDisplay().ToUpperInvariant();
+
         bool overlayVisible = _overlayForm.Visible;
-        _btnToggleOverlay.Text = overlayVisible ? "OVERLAY: ON [O]" : "OVERLAY: OFF [O]";
+        _btnToggleOverlay.Text = overlayVisible ? $"OVERLAY: ON [{overlayKey}]" : $"OVERLAY: OFF [{overlayKey}]";
         BorderlandsTheme.ApplyButtonStyle(_btnToggleOverlay, highlighted: overlayVisible);
 
         bool unlocked = !_overlayForm.IsClickThrough;
-        _btnToggleLock.Text = unlocked ? "LOCK OVERLAY [L]" : "UNLOCK OVERLAY [L]";
+        _btnToggleLock.Text = unlocked ? $"LOCK OVERLAY [{lockKey}]" : $"UNLOCK OVERLAY [{lockKey}]";
         BorderlandsTheme.ApplyButtonStyle(_btnToggleLock, highlighted: unlocked);
     }
+
+    private void OnOverlaySettingsChanged(object? sender, OverlaySettings settings) =>
+        RunOnUiThread(SyncOverlayButtonStates);
 
     private void OnOverlayStateChanged(object? sender, EventArgs e) =>
         RunOnUiThread(SyncOverlayButtonStates);

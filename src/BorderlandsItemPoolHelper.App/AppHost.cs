@@ -57,6 +57,7 @@ public static class AppHost
         builder.Services.AddSingleton<LootContextRetriever>();
         builder.Services.AddSingleton<GeminiChatService>();
         builder.Services.AddSingleton<ChatTabControl>();
+        builder.Services.AddSingleton<OverlaySettingsStore>();
         builder.Services.AddSingleton<SettingsTabControl>();
         builder.Services.AddSingleton<OverlayViewModel>();
         builder.Services.AddSingleton<OverlayForm>();

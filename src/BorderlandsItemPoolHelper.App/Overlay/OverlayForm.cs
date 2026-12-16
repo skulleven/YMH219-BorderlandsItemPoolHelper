@@ -22,15 +22,12 @@ public partial class OverlayForm : XtraForm
     private const int WmHotkey = 0x0312;
     private const int WmNclButtonDown = 0x00A1;
     private const int HtCaption = 0x0002;
-    private const uint ModControl = 0x0002;
-    private const uint ModShift = 0x0004;
     private const int HotkeyToggleVisibleId = 1;
     private const int HotkeyToggleClickThroughId = 2;
-    private const int VkO = 0x4F;
-    private const int VkL = 0x4C;
 
     private readonly OverlayViewModel _viewModel;
     private readonly ILocationProvider _locationProvider;
+    private readonly OverlaySettingsStore _settingsStore;
     private readonly ILogger<OverlayForm> _logger;
 
     private bool _hotkeysRegistered;
@@ -55,14 +52,23 @@ public partial class OverlayForm : XtraForm
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsClickThrough { get; private set; } = true;
 
-    public OverlayForm(OverlayViewModel viewModel, ILocationProvider locationProvider, ILogger<OverlayForm> logger)
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public (bool ToggleOverlayOk, bool ToggleLockOk) LastHotkeyRegistrationResult { get; private set; }
+
+    public OverlayForm(
+        OverlayViewModel viewModel,
+        ILocationProvider locationProvider,
+        OverlaySettingsStore settingsStore,
+        ILogger<OverlayForm> logger)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(locationProvider);
+        ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(logger);
 
         _viewModel = viewModel;
         _locationProvider = locationProvider;
+        _settingsStore = settingsStore;
         _logger = logger;
 
         InitializeComponent();
@@ -71,6 +77,7 @@ public partial class OverlayForm : XtraForm
         _viewModel.StateChanged += OnViewModelStateChanged;
         _locationProvider.LocationChanged += OnLocationChanged;
         _locationProvider.StatusChanged += OnStatusChanged;
+        _settingsStore.SettingsChanged += OnOverlaySettingsChanged;
 
         SetClickThrough(true);
         BindState();
@@ -103,13 +110,35 @@ public partial class OverlayForm : XtraForm
         ClickThroughChanged?.Invoke(this, enabled);
     }
 
+    public (bool ToggleOverlayOk, bool ToggleLockOk) ApplySettings(OverlaySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        Opacity = OverlaySettings.ClampOpacity(settings.Opacity);
+
+        if (IsHandleCreated)
+        {
+            UnregisterHotkeys();
+            RegisterHotkeys();
+        }
+
+        _headerLabel.Text = BuildHeaderText();
+        return LastHotkeyRegistrationResult;
+    }
+
+    private void OnOverlaySettingsChanged(object? sender, OverlaySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        RunOnUiThread(() => ApplySettings(settings));
+    }
+
     private void ConfigureWindow()
     {
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        Opacity = 0.90;
+        Opacity = OverlaySettings.ClampOpacity(_settingsStore.Current.Opacity);
         Size = new Size(680, 290);
         Location = new Point(32, 32);
         BackColor = BorderlandsTheme.EchoDarker;
@@ -117,7 +146,8 @@ public partial class OverlayForm : XtraForm
 
     private string BuildHeaderText()
     {
-        string mode = IsClickThrough ? "[LOCKED]" : "[DRAG — CTRL+SHIFT+L TO LOCK]";
+        string lockKey = _settingsStore.Current.ToggleLockHotkey.FormatDisplay().ToUpperInvariant();
+        string mode = IsClickThrough ? "[LOCKED]" : $"[DRAG — {lockKey} TO LOCK]";
         return $"{mode}  {_viewModel.HeaderText}".ToUpperInvariant();
     }
 
@@ -225,6 +255,7 @@ public partial class OverlayForm : XtraForm
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _settingsStore.SettingsChanged -= OnOverlaySettingsChanged;
         UnregisterHotkeys();
         base.OnFormClosing(e);
     }
@@ -236,18 +267,36 @@ public partial class OverlayForm : XtraForm
             return;
         }
 
-        bool first = RegisterHotKey(Handle, HotkeyToggleVisibleId, ModControl | ModShift, VkO);
-        bool second = RegisterHotKey(Handle, HotkeyToggleClickThroughId, ModControl | ModShift, VkL);
+        HotkeyBinding toggleOverlay = _settingsStore.Current.ToggleOverlayHotkey;
+        HotkeyBinding toggleLock = _settingsStore.Current.ToggleLockHotkey;
+
+        bool first = RegisterHotKey(
+            Handle,
+            HotkeyToggleVisibleId,
+            toggleOverlay.ToWin32Modifiers(),
+            toggleOverlay.ToWin32VirtualKey());
+        bool second = RegisterHotKey(
+            Handle,
+            HotkeyToggleClickThroughId,
+            toggleLock.ToWin32Modifiers(),
+            toggleLock.ToWin32VirtualKey());
         _hotkeysRegistered = first || second;
+        LastHotkeyRegistrationResult = (first, second);
 
         if (!first)
         {
-            _logger.LogWarning("Failed to register Ctrl+Shift+O hotkey. Win32 error: {Error}.", Marshal.GetLastWin32Error());
+            _logger.LogWarning(
+                "Failed to register {Hotkey} overlay toggle hotkey. Win32 error: {Error}.",
+                toggleOverlay.FormatDisplay(),
+                Marshal.GetLastWin32Error());
         }
 
         if (!second)
         {
-            _logger.LogWarning("Failed to register Ctrl+Shift+L hotkey. Win32 error: {Error}.", Marshal.GetLastWin32Error());
+            _logger.LogWarning(
+                "Failed to register {Hotkey} overlay lock hotkey. Win32 error: {Error}.",
+                toggleLock.FormatDisplay(),
+                Marshal.GetLastWin32Error());
         }
     }
 
@@ -256,12 +305,14 @@ public partial class OverlayForm : XtraForm
         if (!_hotkeysRegistered || !IsHandleCreated)
         {
             _hotkeysRegistered = false;
+            LastHotkeyRegistrationResult = (false, false);
             return;
         }
 
         UnregisterHotKey(Handle, HotkeyToggleVisibleId);
         UnregisterHotKey(Handle, HotkeyToggleClickThroughId);
         _hotkeysRegistered = false;
+        LastHotkeyRegistrationResult = (false, false);
     }
 
     protected override void WndProc(ref Message m)

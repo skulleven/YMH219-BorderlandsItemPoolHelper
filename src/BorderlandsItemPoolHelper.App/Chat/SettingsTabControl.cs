@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using BorderlandsItemPoolHelper.App.Overlay;
 using BorderlandsItemPoolHelper.App.Theme;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
@@ -11,6 +12,17 @@ public sealed class SettingsTabControl : XtraUserControl
 {
     private readonly GeminiApiKeyStore _keyStore;
     private readonly GeminiChatService _chatService;
+    private readonly OverlaySettingsStore _overlaySettingsStore;
+
+    private readonly TextEdit _txtToggleOverlayHotkey;
+    private readonly SimpleButton _btnSetOverlayHotkey;
+    private readonly SimpleButton _btnResetOverlayHotkey;
+    private readonly TextEdit _txtToggleLockHotkey;
+    private readonly SimpleButton _btnSetLockHotkey;
+    private readonly SimpleButton _btnResetLockHotkey;
+    private readonly TrackBarControl _trkOpacity;
+    private readonly LabelControl _lblOpacityValue;
+    private readonly LabelControl _lblOverlayStatus;
 
     private readonly ComboBoxEdit _cmbProvider;
     private readonly TextEdit _txtGeminiKey;
@@ -24,16 +36,29 @@ public sealed class SettingsTabControl : XtraUserControl
     private readonly LabelControl _lblGroqStatus;
 
     private bool _suppressProviderChange;
+    private bool _suppressOverlayChange;
+    private HotkeyCaptureTarget _captureTarget;
+
+    private enum HotkeyCaptureTarget
+    {
+        None = 0,
+        ToggleOverlay = 1,
+        ToggleLock = 2,
+    }
 
     private sealed record ProviderOption(LlmProvider Provider, string Label)
     {
         public override string ToString() => Label;
     }
 
-    public SettingsTabControl(GeminiApiKeyStore keyStore, GeminiChatService chatService)
+    public SettingsTabControl(
+        GeminiApiKeyStore keyStore,
+        GeminiChatService chatService,
+        OverlaySettingsStore overlaySettingsStore)
     {
         _keyStore = keyStore ?? throw new ArgumentNullException(nameof(keyStore));
         _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
+        _overlaySettingsStore = overlaySettingsStore ?? throw new ArgumentNullException(nameof(overlaySettingsStore));
 
         SuspendLayout();
         BackColor = BorderlandsTheme.EchoDarker;
@@ -42,6 +67,16 @@ public sealed class SettingsTabControl : XtraUserControl
         Name = nameof(SettingsTabControl);
 
         EchoPanelControl headerPanel = CreateHeaderPanel();
+        EchoPanelControl overlayPanel = CreateOverlaySettingsPanel(
+            out _txtToggleOverlayHotkey,
+            out _btnSetOverlayHotkey,
+            out _btnResetOverlayHotkey,
+            out _txtToggleLockHotkey,
+            out _btnSetLockHotkey,
+            out _btnResetLockHotkey,
+            out _trkOpacity,
+            out _lblOpacityValue,
+            out _lblOverlayStatus);
         EchoPanelControl providerPanel = CreateProviderPanel(out _cmbProvider);
         EchoPanelControl geminiPanel = CreateKeyPanel(
             "GOOGLE AI STUDIO API KEY (GEMINI 3.6 FLASH)",
@@ -59,22 +94,42 @@ public sealed class SettingsTabControl : XtraUserControl
             out _lblGroqStatus);
         EchoPanelControl securityPanel = CreateSecurityPanel();
 
+        _btnSetOverlayHotkey.Click += OnSetOverlayHotkeyClick;
+        _btnResetOverlayHotkey.Click += OnResetOverlayHotkeyClick;
+        _btnSetLockHotkey.Click += OnSetLockHotkeyClick;
+        _btnResetLockHotkey.Click += OnResetLockHotkeyClick;
+        _txtToggleOverlayHotkey.KeyDown += OnHotkeyTextKeyDown;
+        _txtToggleLockHotkey.KeyDown += OnHotkeyTextKeyDown;
+        _trkOpacity.EditValueChanged += OnOpacityChanged;
+
         _cmbProvider.SelectedIndexChanged += OnProviderChanged;
         _btnSaveGemini.Click += OnSaveGeminiClick;
         _btnClearGemini.Click += OnClearGeminiClick;
         _btnSaveGroq.Click += OnSaveGroqClick;
         _btnClearGroq.Click += OnClearGroqClick;
 
+        var scrollHost = new XtraScrollableControl
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = BorderlandsTheme.EchoDarker,
+            Padding = new Padding(0, 0, 6, 8),
+        };
+
         // DockStyle.Top stacks bottom-to-top, so add in reverse visual order.
-        Controls.Add(securityPanel);
-        Controls.Add(CreateSpacer(10));
-        Controls.Add(groqPanel);
-        Controls.Add(CreateSpacer(10));
-        Controls.Add(geminiPanel);
-        Controls.Add(CreateSpacer(10));
-        Controls.Add(providerPanel);
-        Controls.Add(CreateSpacer(10));
-        Controls.Add(headerPanel);
+        scrollHost.Controls.Add(securityPanel);
+        scrollHost.Controls.Add(CreateSpacer(10));
+        scrollHost.Controls.Add(groqPanel);
+        scrollHost.Controls.Add(CreateSpacer(10));
+        scrollHost.Controls.Add(geminiPanel);
+        scrollHost.Controls.Add(CreateSpacer(10));
+        scrollHost.Controls.Add(providerPanel);
+        scrollHost.Controls.Add(CreateSpacer(10));
+        scrollHost.Controls.Add(overlayPanel);
+        scrollHost.Controls.Add(CreateSpacer(10));
+        scrollHost.Controls.Add(headerPanel);
+
+        Controls.Add(scrollHost);
 
         ResumeLayout(performLayout: true);
         ReloadFromStore();
@@ -82,6 +137,7 @@ public sealed class SettingsTabControl : XtraUserControl
 
     public void ReloadFromStore()
     {
+        LoadOverlaySettingsIntoUi();
         LoadProviderSelection();
         LoadKeyIntoUi(LlmProvider.Gemini, _txtGeminiKey, _lblGeminiStatus);
         LoadKeyIntoUi(LlmProvider.Groq, _txtGroqKey, _lblGroqStatus);
@@ -91,6 +147,14 @@ public sealed class SettingsTabControl : XtraUserControl
     {
         if (disposing)
         {
+            _btnSetOverlayHotkey.Click -= OnSetOverlayHotkeyClick;
+            _btnResetOverlayHotkey.Click -= OnResetOverlayHotkeyClick;
+            _btnSetLockHotkey.Click -= OnSetLockHotkeyClick;
+            _btnResetLockHotkey.Click -= OnResetLockHotkeyClick;
+            _txtToggleOverlayHotkey.KeyDown -= OnHotkeyTextKeyDown;
+            _txtToggleLockHotkey.KeyDown -= OnHotkeyTextKeyDown;
+            _trkOpacity.EditValueChanged -= OnOpacityChanged;
+
             _cmbProvider.SelectedIndexChanged -= OnProviderChanged;
             _btnSaveGemini.Click -= OnSaveGeminiClick;
             _btnClearGemini.Click -= OnClearGeminiClick;
@@ -115,7 +179,7 @@ public sealed class SettingsTabControl : XtraUserControl
 
         var title = new LabelControl
         {
-            Text = "ECHO-NET // AI SERVICE & API KEY SETTINGS",
+            Text = "ECHO-NET // OVERLAY & AI SERVICE SETTINGS",
             Dock = DockStyle.Fill,
             AutoSizeMode = LabelAutoSizeMode.None,
         };
@@ -128,6 +192,185 @@ public sealed class SettingsTabControl : XtraUserControl
 
         panel.Controls.Add(title);
         return panel;
+    }
+
+    private static EchoPanelControl CreateOverlaySettingsPanel(
+        out TextEdit txtToggleOverlay,
+        out SimpleButton btnSetOverlay,
+        out SimpleButton btnResetOverlay,
+        out TextEdit txtToggleLock,
+        out SimpleButton btnSetLock,
+        out SimpleButton btnResetLock,
+        out TrackBarControl trkOpacity,
+        out LabelControl lblOpacityValue,
+        out LabelControl lblOverlayStatus)
+    {
+        var panel = new EchoPanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 202,
+            GradientTop = BorderlandsTheme.EchoTeal,
+            GradientBottom = BorderlandsTheme.EchoDeep,
+            ChamferSize = 10,
+            ShowScanlines = false,
+            Padding = new Padding(14, 10, 14, 10),
+        };
+
+        LabelControl heading = CreateSectionLabel("OVERLAY HOTKEYS & OPACITY");
+
+        Panel overlayHotkeyRow = CreateHotkeyRow(
+            "TOGGLE OVERLAY:",
+            out txtToggleOverlay,
+            out btnSetOverlay,
+            out btnResetOverlay);
+
+        Panel lockHotkeyRow = CreateHotkeyRow(
+            "LOCK / UNLOCK OVERLAY:",
+            out txtToggleLock,
+            out btnSetLock,
+            out btnResetLock);
+
+        var opacityRow = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 36,
+            BackColor = Color.Transparent,
+        };
+
+        var lblOpacityCaption = new LabelControl
+        {
+            Text = "OVERLAY OPACITY:",
+            Dock = DockStyle.Left,
+            Width = 178,
+            AutoSizeMode = LabelAutoSizeMode.None,
+        };
+        lblOpacityCaption.Appearance.Font = BorderlandsTheme.CreateBodyFont(9F, FontStyle.Bold);
+        lblOpacityCaption.Appearance.ForeColor = BorderlandsTheme.TextPrimary;
+        lblOpacityCaption.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        lblOpacityCaption.Appearance.Options.UseFont = true;
+        lblOpacityCaption.Appearance.Options.UseForeColor = true;
+        lblOpacityCaption.Appearance.Options.UseTextOptions = true;
+
+        lblOpacityValue = new LabelControl
+        {
+            Text = "90%",
+            Dock = DockStyle.Right,
+            Width = 56,
+            AutoSizeMode = LabelAutoSizeMode.None,
+        };
+        lblOpacityValue.Appearance.Font = BorderlandsTheme.CreateDisplayFont(11F, FontStyle.Bold);
+        lblOpacityValue.Appearance.ForeColor = BorderlandsTheme.AccentYellow;
+        lblOpacityValue.Appearance.TextOptions.HAlignment = HorzAlignment.Far;
+        lblOpacityValue.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        lblOpacityValue.Appearance.Options.UseFont = true;
+        lblOpacityValue.Appearance.Options.UseForeColor = true;
+        lblOpacityValue.Appearance.Options.UseTextOptions = true;
+
+        trkOpacity = new TrackBarControl
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+        };
+        trkOpacity.Properties.Minimum = (int)Math.Round(OverlaySettings.MinOpacity * 100);
+        trkOpacity.Properties.Maximum = (int)Math.Round(OverlaySettings.MaxOpacity * 100);
+        trkOpacity.Properties.TickFrequency = 10;
+        trkOpacity.Properties.SmallChange = 5;
+        trkOpacity.Properties.LargeChange = 10;
+        trkOpacity.Properties.ShowLabels = false;
+        trkOpacity.Properties.Appearance.BackColor = Color.Transparent;
+        trkOpacity.Properties.Appearance.Options.UseBackColor = true;
+
+        opacityRow.Controls.Add(trkOpacity);
+        opacityRow.Controls.Add(lblOpacityCaption);
+        opacityRow.Controls.Add(lblOpacityValue);
+
+        lblOverlayStatus = new LabelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 22,
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Text = "Click SET then press any key combo (Esc to cancel).",
+        };
+        lblOverlayStatus.Appearance.Font = BorderlandsTheme.CreateBodyFont(8.5F, FontStyle.Bold);
+        lblOverlayStatus.Appearance.ForeColor = BorderlandsTheme.TextMuted;
+        lblOverlayStatus.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        lblOverlayStatus.Appearance.Options.UseFont = true;
+        lblOverlayStatus.Appearance.Options.UseForeColor = true;
+        lblOverlayStatus.Appearance.Options.UseTextOptions = true;
+
+        // DockStyle.Top stacks bottom-to-top.
+        panel.Controls.Add(lblOverlayStatus);
+        panel.Controls.Add(CreateSpacer(4));
+        panel.Controls.Add(opacityRow);
+        panel.Controls.Add(CreateSpacer(6));
+        panel.Controls.Add(lockHotkeyRow);
+        panel.Controls.Add(CreateSpacer(6));
+        panel.Controls.Add(overlayHotkeyRow);
+        panel.Controls.Add(CreateSpacer(6));
+        panel.Controls.Add(heading);
+        return panel;
+    }
+
+    private static Panel CreateHotkeyRow(
+        string caption,
+        out TextEdit textBox,
+        out SimpleButton setButton,
+        out SimpleButton resetButton)
+    {
+        var row = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 32,
+            BackColor = Color.Transparent,
+        };
+
+        var label = new LabelControl
+        {
+            Text = caption,
+            Dock = DockStyle.Left,
+            Width = 178,
+            AutoSizeMode = LabelAutoSizeMode.None,
+        };
+        label.Appearance.Font = BorderlandsTheme.CreateBodyFont(9F, FontStyle.Bold);
+        label.Appearance.ForeColor = BorderlandsTheme.TextPrimary;
+        label.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        label.Appearance.Options.UseFont = true;
+        label.Appearance.Options.UseForeColor = true;
+        label.Appearance.Options.UseTextOptions = true;
+
+        textBox = new TextEdit
+        {
+            Dock = DockStyle.Fill,
+        };
+        BorderlandsTheme.ApplyTextEditStyle(textBox, "PRESS KEYS...");
+        textBox.Properties.ReadOnly = true;
+
+        setButton = new SimpleButton
+        {
+            Text = "SET",
+            Dock = DockStyle.Right,
+            Width = 84,
+        };
+        BorderlandsTheme.ApplyButtonStyle(setButton, highlighted: true);
+
+        resetButton = new SimpleButton
+        {
+            Text = "RESET",
+            Dock = DockStyle.Right,
+            Width = 82,
+        };
+        BorderlandsTheme.ApplyButtonStyle(resetButton, highlighted: false);
+
+        Panel gap1 = new() { Dock = DockStyle.Right, Width = 8, BackColor = Color.Transparent };
+        Panel gap2 = new() { Dock = DockStyle.Right, Width = 8, BackColor = Color.Transparent };
+
+        row.Controls.Add(textBox);
+        row.Controls.Add(label);
+        row.Controls.Add(gap1);
+        row.Controls.Add(setButton);
+        row.Controls.Add(gap2);
+        row.Controls.Add(resetButton);
+        return row;
     }
 
     private static EchoPanelControl CreateProviderPanel(out ComboBoxEdit combo)
@@ -247,7 +490,8 @@ public sealed class SettingsTabControl : XtraUserControl
     {
         var panel = new EchoPanelControl
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            Height = 132,
             GradientTop = BorderlandsTheme.EchoDeep,
             GradientBottom = BorderlandsTheme.EchoDarker,
             ChamferSize = 10,
@@ -375,6 +619,122 @@ public sealed class SettingsTabControl : XtraUserControl
 
         _keyStore.SaveProtectedKey(provider, parsed);
         statusLabel.Text = "Saved & sealed with Windows DPAPI.";
+    }
+
+    private void LoadOverlaySettingsIntoUi()
+    {
+        _suppressOverlayChange = true;
+        try
+        {
+            OverlaySettings current = _overlaySettingsStore.Current;
+            _captureTarget = HotkeyCaptureTarget.None;
+            _txtToggleOverlayHotkey.Text = current.ToggleOverlayHotkey.FormatDisplay();
+            _txtToggleLockHotkey.Text = current.ToggleLockHotkey.FormatDisplay();
+            int pct = Math.Clamp((int)Math.Round(current.Opacity * 100.0), 20, 100);
+            _trkOpacity.Value = pct;
+            _lblOpacityValue.Text = $"{pct}%";
+            BorderlandsTheme.ApplyButtonStyle(_btnSetOverlayHotkey, highlighted: true);
+            BorderlandsTheme.ApplyButtonStyle(_btnSetLockHotkey, highlighted: true);
+        }
+        finally
+        {
+            _suppressOverlayChange = false;
+        }
+    }
+
+    private void BeginHotkeyCapture(HotkeyCaptureTarget target)
+    {
+        _captureTarget = target;
+        OverlaySettings current = _overlaySettingsStore.Current;
+        if (target == HotkeyCaptureTarget.ToggleOverlay)
+        {
+            _txtToggleOverlayHotkey.Text = "PRESS KEYS (ESC TO CANCEL)...";
+            _txtToggleLockHotkey.Text = current.ToggleLockHotkey.FormatDisplay();
+            _txtToggleOverlayHotkey.Focus();
+            _lblOverlayStatus.Text = "Listening for new Toggle Overlay hotkey (press Esc to cancel)...";
+        }
+        else
+        {
+            _txtToggleLockHotkey.Text = "PRESS KEYS (ESC TO CANCEL)...";
+            _txtToggleOverlayHotkey.Text = current.ToggleOverlayHotkey.FormatDisplay();
+            _txtToggleLockHotkey.Focus();
+            _lblOverlayStatus.Text = "Listening for new Lock/Unlock Overlay hotkey (press Esc to cancel)...";
+        }
+    }
+
+    private void OnSetOverlayHotkeyClick(object? sender, EventArgs e) =>
+        BeginHotkeyCapture(HotkeyCaptureTarget.ToggleOverlay);
+
+    private void OnSetLockHotkeyClick(object? sender, EventArgs e) =>
+        BeginHotkeyCapture(HotkeyCaptureTarget.ToggleLock);
+
+    private void OnResetOverlayHotkeyClick(object? sender, EventArgs e) =>
+        ApplyHotkeyChange(HotkeyCaptureTarget.ToggleOverlay, HotkeyBinding.DefaultToggleOverlay);
+
+    private void OnResetLockHotkeyClick(object? sender, EventArgs e) =>
+        ApplyHotkeyChange(HotkeyCaptureTarget.ToggleLock, HotkeyBinding.DefaultToggleLock);
+
+    private void OnHotkeyTextKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_captureTarget == HotkeyCaptureTarget.None)
+        {
+            return;
+        }
+
+        e.SuppressKeyPress = true;
+        e.Handled = true;
+
+        if (e.KeyCode == Keys.Escape)
+        {
+            _captureTarget = HotkeyCaptureTarget.None;
+            LoadOverlaySettingsIntoUi();
+            _lblOverlayStatus.Text = "Hotkey change canceled.";
+            return;
+        }
+
+        if (HotkeyBinding.IsModifierOnlyKey(e.KeyCode))
+        {
+            return;
+        }
+
+        HotkeyCaptureTarget target = _captureTarget;
+        _captureTarget = HotkeyCaptureTarget.None;
+        ApplyHotkeyChange(target, new HotkeyBinding(e.Modifiers, e.KeyCode));
+    }
+
+    private void ApplyHotkeyChange(HotkeyCaptureTarget target, HotkeyBinding candidate)
+    {
+        OverlaySettings current = _overlaySettingsStore.Current;
+        OverlaySettings updated = target == HotkeyCaptureTarget.ToggleOverlay
+            ? current with { ToggleOverlayHotkey = candidate }
+            : current with { ToggleLockHotkey = candidate };
+
+        if (updated.ToggleOverlayHotkey == updated.ToggleLockHotkey)
+        {
+            LoadOverlaySettingsIntoUi();
+            _lblOverlayStatus.Text = "Cannot assign the same hotkey to both Toggle Overlay and Lock Overlay.";
+            return;
+        }
+
+        _overlaySettingsStore.Save(updated);
+        LoadOverlaySettingsIntoUi();
+        _lblOverlayStatus.Text =
+            $"Saved: Overlay={updated.ToggleOverlayHotkey.FormatDisplay()}, Lock={updated.ToggleLockHotkey.FormatDisplay()}, Opacity={(int)Math.Round(updated.Opacity * 100)}%.";
+    }
+
+    private void OnOpacityChanged(object? sender, EventArgs e)
+    {
+        if (_suppressOverlayChange)
+        {
+            return;
+        }
+
+        int pct = Math.Clamp(_trkOpacity.Value, 20, 100);
+        _lblOpacityValue.Text = $"{pct}%";
+
+        OverlaySettings updated = _overlaySettingsStore.Current with { Opacity = pct / 100.0 };
+        _overlaySettingsStore.Save(updated);
+        _lblOverlayStatus.Text = $"Overlay opacity set to {pct}%.";
     }
 
     private void ClearKey(LlmProvider provider, TextEdit textBox, LabelControl statusLabel)
